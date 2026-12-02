@@ -673,14 +673,18 @@ function renderSent(downloaded) {
 /* ===================== FICHE AU FORMAT WORD (.docx) =====================
    Le document est lisible tel quel dans Word / WPS / Google Docs.
    Il embarque aussi les réponses (portrait/fiche.json) pour l'import dans l'espace comité. */
-const JSZIP_URL = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+const JSZIP_URLS = ["https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js", "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", "https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"];
 let _jszip;
 function loadJSZip() {
   return _jszip ||= new Promise((ok, ko) => {
     if (window.JSZip) return ok(window.JSZip);
-    const s = document.createElement("script"); s.src = JSZIP_URL;
-    s.onload = () => ok(window.JSZip); s.onerror = () => { _jszip = null; ko(new Error("connexion internet nécessaire pour créer le document")); };
-    document.head.append(s);
+    const essai = i => {
+      if (i >= JSZIP_URLS.length) { _jszip = null; return ko(new Error("connexion internet nécessaire pour lire ou créer le document")); }
+      const s = document.createElement("script"); s.src = JSZIP_URLS[i];
+      s.onload = () => window.JSZip ? ok(window.JSZip) : essai(i + 1); s.onerror = () => { s.remove(); essai(i + 1); };
+      document.head.append(s);
+    };
+    essai(0);
   });
 }
 const xe = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
@@ -795,9 +799,10 @@ async function buildDocx(rep, photos, meta) {
 /* Lecture d'une fiche .docx créée par l'outil */
 async function readDocxFiche(file) {
   const JSZip = await loadJSZip();
-  const zip = await JSZip.loadAsync(file);
+  let zip;
+  try { zip = await JSZip.loadAsync(file); } catch { throw new Error("fichier Word illisible ou incomplet (renvoyez-le tel quel, sans l'ouvrir)"); }
   const part = zip.file("portrait/fiche.json");
-  if (!part) return null;
+  if (!part) throw new Error("données d'import absentes : document réenregistré ou converti (Word, Google Docs, WhatsApp…). Demandez le fichier d'origine");
   const data = JSON.parse(await part.async("string"));
   for (const p of data.photos || []) {
     const m = p.media && zip.file(p.media);
@@ -1149,7 +1154,7 @@ async function importFiles(files) {
     try {
       const head = new Uint8Array(await f.slice(0, 2).arrayBuffer());
       data = (head[0] === 0x50 && head[1] === 0x4b) ? await readDocxFiche(f) : JSON.parse(await f.text());
-    } catch { data = null; }
+    } catch (e) { data = null; erreurs.push(`${f.name} (${e instanceof SyntaxError ? "ce n'est ni une fiche Word ni une sauvegarde .json" : e.message})`); continue; }
     if (!data) { erreurs.push(f.name); continue; }
     if (data.format === FORMAT + "-sauvegarde" && Array.isArray(data.honores)) {
       for (const x of data.honores) {
@@ -1169,9 +1174,16 @@ async function importFiles(files) {
         telephone: x.telephone || txt(r.telephone), maj_recue: !!deja,
         statut: ["a_envoyer", "envoye"].includes(x.statut) ? "recu" : x.statut, updated_at: new Date().toISOString() });
       await store.put(x); fiches++;
-    } else erreurs.push(f.name);
+    } else erreurs.push(`${f.name} (format inconnu : ce fichier ne vient pas de cet outil)`);
   }
-  toast([fiches && `${fiches} fiche(s) importée(s)`, restaures && `${restaures} portrait(s) restauré(s)`, erreurs.length && `fichier non reconnu : ${erreurs.join(", ")}`].filter(Boolean).join(" · ") || "Rien à importer");
+  const msg = [fiches && `${fiches} fiche(s) importée(s)`, restaures && `${restaures} portrait(s) restauré(s)`].filter(Boolean).join(" · ");
+  if (erreurs.length) {
+    const dlg = h("dialog", null, h("div", { class: "card" }, h("h2", null, "Import impossible pour certains fichiers"), msg ? h("p", { class: "notice ok" }, msg) : null,
+      h("ul", { style: "padding-left:20px" }, erreurs.map(e => h("li", { style: "margin:6px 0" }, e))),
+      h("p", { class: "muted" }, "Importez toujours le document Word d'origine reçu de l'honoré, sans l'ouvrir ni le réenregistrer."),
+      h("div", { class: "nav" }, h("span"), h("button", { class: "btn", onclick: () => dlg.close() }, "Fermer"))));
+    dlg.addEventListener("close", () => dlg.remove()); document.body.append(dlg); dlg.showModal();
+  } else toast(msg || "Rien à importer");
   A.current ? renderDetail() : renderDashboard();
 }
 function exportBackup() {
