@@ -130,21 +130,24 @@ dialog .card{margin:0;border:0}
 .p-promo{align-self:flex-start;margin-top:calc(6*var(--u));background:var(--vert);color:#fff;font-family:system-ui,Arial,sans-serif;font-size:calc(4.6*var(--u));
   letter-spacing:.08em;padding:calc(2*var(--u)) calc(5*var(--u));border-radius:calc(10*var(--u))}
 .p-accroche{margin-top:calc(8*var(--u));font-size:calc(6.4*var(--u));color:#5b4a1b;border-left:calc(1.4*var(--u)) solid var(--or);padding-left:calc(5*var(--u))}
-.p-body{flex:1;min-height:0;display:grid;grid-template-columns:1fr calc(92*var(--u));gap:calc(12*var(--u));padding:calc(4*var(--u)) calc(18*var(--u)) calc(10*var(--u))}
-.p-bio{min-height:0;overflow:hidden;font-size:calc(5.6*var(--u)*var(--fs));line-height:1.5;text-align:justify;hyphens:auto}
+.p-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(8*var(--u));padding:calc(4*var(--u)) calc(18*var(--u)) calc(10*var(--u))}
+.p-bio{flex:1 1 0;min-height:0;overflow:hidden;font-size:calc(5.6*var(--u)*var(--fs));line-height:1.5;text-align:justify;hyphens:auto}
 .p-bio p{margin:0 0 .7em}
 .p-bio h4{font-family:system-ui,Arial,sans-serif;text-transform:uppercase;letter-spacing:.18em;color:var(--vert);font-size:calc(4.2*var(--u));margin:0 0 calc(3*var(--u));border-bottom:calc(.5*var(--u)) solid var(--or);padding-bottom:calc(1.5*var(--u))}
-.p-side{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:calc(8*var(--u))}
+.p-id .p-quote{margin-top:calc(9*var(--u));font-size:calc(6*var(--u)*var(--fs))}
+.p-extra{flex:none}
 .p-quote{font-size:calc(7*var(--u)*var(--fs));font-style:italic;color:var(--vert);position:relative;padding-top:calc(10*var(--u))}
 .p-quote:before{content:"\201C";position:absolute;top:calc(-6*var(--u));left:calc(-2*var(--u));font-size:calc(30*var(--u));color:var(--or);line-height:1}
 .p-msg{background:var(--vert);color:#fff;padding:calc(7*var(--u));border-radius:calc(3*var(--u))}
 .p-msg h5{margin:0 0 calc(3*var(--u));font-family:system-ui,Arial,sans-serif;text-transform:uppercase;letter-spacing:.16em;color:var(--or2);font-size:calc(4*var(--u))}
 .p-msg div{font-size:calc(5.4*var(--u)*var(--fs));line-height:1.45}
-.p-photo2 img{width:100%;max-height:calc(70*var(--u));object-fit:cover;border:calc(1*var(--u)) solid #fff;box-shadow:0 0 0 calc(.4*var(--u)) var(--ligne)}
-.p-photo2 figcaption{font-size:calc(4*var(--u));color:var(--gris);font-style:italic;margin-top:calc(1.5*var(--u))}
+.p-gallery{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(6*var(--u))}
+.p-gallery figure{margin:0;flex:1 1 calc(60*var(--u));max-width:calc(88*var(--u))}
+.p-gallery img{width:100%;height:calc(52*var(--u));object-fit:cover;display:block;border:calc(1*var(--u)) solid #fff;box-shadow:0 0 0 calc(.4*var(--u)) var(--ligne)}
+.p-gallery figcaption{font-size:calc(4*var(--u));color:var(--gris);font-style:italic;margin-top:calc(1.5*var(--u))}
 .p-foot{background:var(--vert);color:var(--or2);font-family:system-ui,Arial,sans-serif;font-size:calc(4.2*var(--u));letter-spacing:.14em;text-transform:uppercase;
   padding:calc(5*var(--u)) calc(18*var(--u));display:flex;justify-content:space-between;border-top:calc(1.2*var(--u)) solid var(--or)}
-.poster.cont .p-body{grid-template-columns:1fr;padding-top:calc(10*var(--u))}
+.poster.cont .p-body{padding-top:calc(10*var(--u))}
 .p-contname{padding:calc(12*var(--u)) calc(18*var(--u)) 0;font-size:calc(9*var(--u));color:var(--vert);font-weight:700;line-height:1.1}
 .p-contname small{font-weight:400;font-style:italic;color:var(--gris);font-size:.55em;margin-left:.8em}
 #print-area{display:none}
@@ -425,7 +428,7 @@ h("span", null, "Cliquez sur ", h("b", null, "+ Ajouter des honorés"), " et sai
     h("h3", null, "3. Rédiger le portrait"),
     ol(h("span", null, "Cliquez sur le nom de l'honoré. ", h("b", null, "Générer un brouillon"), " rédige une biographie à partir de ses réponses : relisez et corrigez-la."),
        h("span", null, "Pour un texte plus fluide, cliquez sur ", h("b", null, "✨ Copier pour une IA"), ", collez dans un assistant (Claude, ChatGPT…), puis recollez sa biographie dans le champ et relisez-la. Le téléphone, l'e-mail et la signature ne sont pas copiés."),
-       h("span", null, "Choisissez les photos et le format (A3 ou A4). L'aperçu se met à jour en direct. Le texte s'adapte à la page, puis continue automatiquement sur des pages supplémentaires s'il est long : sa longueur n'est pas limitée."),
+       h("span", null, "Choisissez la photo principale (en haut) ; les autres photos s'affichent en bas du portrait, que vous pouvez décocher. Choisissez aussi le format (A3 ou A4). L'aperçu se met à jour en direct. Le texte s'adapte à la page, puis continue automatiquement sur des pages supplémentaires s'il est long : sa longueur n'est pas limitée."),
        h("span", null, "Avant d'imprimer, vérifiez les avertissements : informations à ne pas publier, autorisation non cochée, demande de relecture.")),
     h("h3", null, "4. Relire et imprimer"),
     ol(h("span", null, "Si l'honoré a demandé à relire, envoyez-lui le PDF de son affiche, puis changez le statut à la main (« En relecture », puis « Validé »)."),
@@ -898,20 +901,25 @@ async function copierPourIA(x) {
 function portraitDefaults(hon) {
   const r = hon.reponses || {}; const ph = hon.photos || [];
   const promo = txt(r.annee_entree) && txt(r.annee_sortie) ? `Élève de ${txt(r.annee_entree)} à ${txt(r.annee_sortie)}` : (txt(r.annee_sortie) ? `Promotion ${txt(r.annee_sortie)}` : "");
-  const second = ph.find(p => p.cat === "enfance") || ph.find(p => p.cat === "classe") || ph.find(p => p.cat === "activite");
   return {
     titre: nomComplet(r) || txt(hon.nom), sous_titre: txt(r.profession), promo,
     accroche: (r.mots || []).map(txt).filter(Boolean).join(" · "), bio: brouillonBio(r),
     citation: txt(r.devise), message: txt(r.message_eleves),
-    photo1: (ph.find(p => p.cat === "portrait") || ph[0] || {}).id || "", photo2: second ? second.id : "", format: "A3"
+    photo1: (ph.find(p => p.cat === "portrait") || ph[0] || {}).id || "", format: "A3"
   };
 }
 function mergedPortrait(hon) { const o = portraitDefaults(hon); const p = hon.portrait || {}; for (const k in p) if (p[k] != null) o[k] = p[k]; return o; }
 
+// Photos du bas : toutes sauf la photo principale, ou le choix fait dans l'éditeur (photos_bas).
+function photosBas(hon) {
+  const P = mergedPortrait(hon), ph = hon.photos || [];
+  return ph.filter(p => p.id !== P.photo1 && (Array.isArray(P.photos_bas) ? P.photos_bas.includes(p.id) : true));
+}
 function buildPoster(hon) {
   const P = mergedPortrait(hon);
   const photos = hon.photos || [];
-  const p1 = photos.find(p => p.id === P.photo1), p2 = photos.find(p => p.id === P.photo2);
+  const p1 = photos.find(p => p.id === P.photo1);
+  const bas = photosBas(hon);
   const bioParas = txt(P.bio).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
   return h("div", { class: "poster" + (P.format === "A4" ? " a4" : "") },
     h("div", { class: "p-head" },
@@ -924,16 +932,15 @@ function buildPoster(hon) {
         h("div", { class: "p-name" }, P.titre),
         P.sous_titre ? h("div", { class: "p-sub" }, P.sous_titre) : null,
         P.promo ? h("div", { class: "p-promo" }, P.promo) : null,
-        P.accroche ? h("div", { class: "p-accroche" }, P.accroche) : null)),
+        P.accroche ? h("div", { class: "p-accroche" }, P.accroche) : null,
+        P.citation ? h("div", { class: "p-quote" }, P.citation) : null)),
     h("div", { class: "p-body" },
       h("div", { class: "p-bio" }, h("h4", null, "Son parcours"), bioParas.map(t => h("p", null, t))),
-      h("div", { class: "p-side" },
-        P.citation ? h("div", { class: "p-quote" }, P.citation) : null,
-        P.message ? h("div", { class: "p-msg" }, h("h5", null, "Son message aux élèves"), h("div", null, P.message)) : null,
-        p2 ? h("figure", { class: "p-photo2", style: "margin:0" }, h("img", { src: p2.data, alt: "" }), p2.legende ? h("figcaption", null, p2.legende) : null) : null)),
+      P.message ? h("div", { class: "p-msg p-extra" }, h("h5", null, "Son message aux élèves"), h("div", null, P.message)) : null,
+      bas.length ? h("div", { class: "p-gallery p-extra" }, bas.map(p => h("figure", null, h("img", { src: p.data, alt: "" }), p.legende ? h("figcaption", null, p.legende) : null))) : null),
     h("div", { class: "p-foot" }, h("span", null, CONFIG.EVENEMENT), h("span", null, "Exposition des archives")));
 }
-const posterOver = el => [...el.querySelectorAll(".p-bio,.p-side")].some(x => x.scrollHeight > x.clientHeight + 1);
+const posterOver = el => [...el.querySelectorAll(".p-bio,.p-body")].some(x => x.scrollHeight > x.clientHeight + 1);
 // Un texte court est agrandi pour remplir la page ; un texte long est réduit jusqu'à une taille encore lisible (0.85),
 // puis continue sur des pages supplémentaires (voir paginatePoster) : la longueur n'est pas limitée.
 const FS_MIN = 0.85;
@@ -965,13 +972,11 @@ function paginatePoster(el, hon) {
   const pages = [el];
   if (!posterOver(el)) { el.dataset.pages = 1; return pages; }
   const P = mergedPortrait(hon);
-  let paras = txt(P.bio).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
-  const bio = el.querySelector(".p-bio");
-  bio.querySelectorAll("p").forEach(p => p.remove());
-  const side = el.querySelector(".p-side");
-  let msg = null;
-  if (side.scrollHeight > side.clientHeight + 1) { msg = side.querySelector(".p-msg"); if (msg) msg.remove(); }
-  paras = fillBio(bio, paras);
+  const paras = txt(P.bio).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+  // Le message et les photos du bas (« extras ») ne figurent que sur la dernière page.
+  const extras = [...el.querySelectorAll(".p-extra")];
+  const setExtras = (pg, on) => { const body = pg.querySelector(".p-body"); extras.forEach(e => on ? body.append(e) : e.remove()); };
+  const clear = pg => pg.querySelectorAll(".p-bio p").forEach(p => p.remove());
   const fs = el.style.getPropertyValue("--fs") || "1";
   const newPage = () => {
     const pg = h("div", { class: el.className + " cont", style: `--fs:${fs}` },
@@ -982,12 +987,16 @@ function paginatePoster(el, hon) {
       h("div", { class: "p-foot" }, h("span", null, CONFIG.EVENEMENT), h("span", null, "Exposition des archives")));
     pages.at(-1).after(pg); pages.push(pg); return pg;
   };
-  while (paras.length) { const pg = newPage(); paras = fillBio(pg.querySelector(".p-bio"), paras); }
-  if (msg) {
-    let lastBio = pages.at(-1).querySelector(".p-bio");
-    lastBio.append(msg);
-    if (lastBio.scrollHeight > lastBio.clientHeight + 1) { msg.remove(); lastBio = newPage().querySelector(".p-bio"); lastBio.append(msg); }
-    msg.style.marginTop = "calc(8*var(--u))";
+  setExtras(el, false); clear(el);
+  let rest = fillBio(el.querySelector(".p-bio"), paras);
+  if (!rest.length) { if (extras.length) setExtras(newPage(), true); }
+  else for (;;) {
+    const pg = newPage(); setExtras(pg, true);
+    const r2 = fillBio(pg.querySelector(".p-bio"), rest);   // dernière page possible : le texte tient-il avec le message et les photos ?
+    if (!r2.length) break;
+    setExtras(pg, false); clear(pg);
+    rest = fillBio(pg.querySelector(".p-bio"), rest);
+    if (!rest.length) { if (extras.length) setExtras(newPage(), true); break; }
   }
   pages.forEach((pg, i) => { const f = pg.querySelector(".p-foot span:last-child"); if (f) f.textContent = `Exposition des archives · page ${i + 1}/${pages.length}`; pg.dataset.pages = pages.length; });
   return pages;
@@ -1193,7 +1202,15 @@ function renderDetail() {
     el.addEventListener("input", () => { draft[k] = el.value; refresh(); });
     return h("div", null, h("label", { class: "f" }, l), el);
   };
-  const photoSel = (k, l) => h("div", null, h("label", { class: "f" }, l), h("select", { onchange: e => { draft[k] = e.target.value; refresh(); } },
+  const basBox = h("div", { class: "choices" });
+  const basActuelles = () => (x.photos || []).filter(q => q.id !== draft.photo1 && (Array.isArray(draft.photos_bas) ? draft.photos_bas.includes(q.id) : true)).map(q => q.id);
+  const paintBas = () => basBox.replaceChildren(...(x.photos || []).filter(p => p.id !== draft.photo1).map(p => {
+    const on = basActuelles().includes(p.id);
+    const cb = h("input", { type: "checkbox", checked: on, onchange: () => { const cur = basActuelles(); draft.photos_bas = cb.checked ? [...new Set([...cur, p.id])] : cur.filter(i => i !== p.id); paintBas(); refresh(); } });
+    return h("label", { class: "chip" + (on ? " on" : "") }, cb, `${CAT_LABEL[p.cat] || p.cat}${p.legende ? " — " + p.legende : ""}`);
+  }));
+  paintBas();
+  const photoSel = (k, l) => h("div", null, h("label", { class: "f" }, l), h("select", { onchange: e => { draft[k] = e.target.value; if (k === "photo1") paintBas(); refresh(); } },
     h("option", { value: "" }, "— Aucune —"), (x.photos || []).map(p => h("option", { value: p.id, selected: draft[k] === p.id ? "selected" : null }, `${CAT_LABEL[p.cat] || p.cat}${p.legende ? " — " + p.legende : ""}`))));
   const bioBox = fld("bio", "Biographie", true, "long");
   bioBox.querySelector("textarea").style.minHeight = "260px";
@@ -1212,7 +1229,9 @@ function renderDetail() {
     vide ? null : h("button", { class: "btn ghost small", title: "Copie la fiche avec une consigne de rédaction, à coller dans Claude, ChatGPT…", onclick: () => copierPourIA(x) }, "✨ Copier pour une IA"),
     vide ? null : h("p", { class: "muted", style: "margin:0 0 6px" }, "Pour un texte plus fluide : copiez la fiche, collez-la dans un assistant (Claude, ChatGPT…), puis recollez sa biographie dans le champ ci-dessus et relisez-la."),
     fld("citation", "Citation ou devise", true), fld("message", "Message aux élèves", true),
-    h("div", { class: "grid2" }, photoSel("photo1", "Photo principale"), photoSel("photo2", "Photo secondaire")),
+    photoSel("photo1", "Photo principale (en haut)"),
+    (x.photos || []).length > 1 ? h("div", null, h("label", { class: "f" }, "Photos du bas du portrait", h("span", { class: "hint" }, "Toutes les autres photos, à la suite du texte. Décochez celles que vous ne voulez pas afficher.")),
+      basBox) : null,
     h("div", null, h("label", { class: "f" }, "Format d'impression"), h("select", { onchange: e => { draft.format = e.target.value; refresh(); } },
       ["A3", "A4"].map(f => h("option", { value: f, selected: draft.format === f ? "selected" : null }, f)))),
     h("div", { class: "nav", style: "flex-wrap:wrap" },
