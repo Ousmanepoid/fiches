@@ -144,6 +144,9 @@ dialog .card{margin:0;border:0}
 .p-photo2 figcaption{font-size:calc(4*var(--u));color:var(--gris);font-style:italic;margin-top:calc(1.5*var(--u))}
 .p-foot{background:var(--vert);color:var(--or2);font-family:system-ui,Arial,sans-serif;font-size:calc(4.2*var(--u));letter-spacing:.14em;text-transform:uppercase;
   padding:calc(5*var(--u)) calc(18*var(--u));display:flex;justify-content:space-between;border-top:calc(1.2*var(--u)) solid var(--or)}
+.poster.cont .p-body{grid-template-columns:1fr;padding-top:calc(10*var(--u))}
+.p-contname{padding:calc(12*var(--u)) calc(18*var(--u)) 0;font-size:calc(9*var(--u));color:var(--vert);font-weight:700;line-height:1.1}
+.p-contname small{font-weight:400;font-style:italic;color:var(--gris);font-size:.55em;margin-left:.8em}
 #print-area{display:none}
 @media print{
   body{background:#fff}
@@ -422,7 +425,7 @@ h("span", null, "Cliquez sur ", h("b", null, "+ Ajouter des honorés"), " et sai
     h("h3", null, "3. Rédiger le portrait"),
     ol(h("span", null, "Cliquez sur le nom de l'honoré. ", h("b", null, "Générer un brouillon"), " rédige une biographie à partir de ses réponses : relisez et corrigez-la."),
        h("span", null, "Pour un texte plus fluide, cliquez sur ", h("b", null, "✨ Copier pour une IA"), ", collez dans un assistant (Claude, ChatGPT…), puis recollez sa biographie dans le champ et relisez-la. Le téléphone, l'e-mail et la signature ne sont pas copiés."),
-       h("span", null, "Choisissez les photos et le format (A3 ou A4). L'aperçu se met à jour en direct et le texte est réduit pour tenir sur l'affiche."),
+       h("span", null, "Choisissez les photos et le format (A3 ou A4). L'aperçu se met à jour en direct. Le texte s'adapte à la page, puis continue automatiquement sur des pages supplémentaires s'il est long : sa longueur n'est pas limitée."),
        h("span", null, "Avant d'imprimer, vérifiez les avertissements : informations à ne pas publier, autorisation non cochée, demande de relecture.")),
     h("h3", null, "4. Relire et imprimer"),
     ol(h("span", null, "Si l'honoré a demandé à relire, envoyez-lui le PDF de son affiche, puis changez le statut à la main (« En relecture », puis « Validé »)."),
@@ -930,33 +933,89 @@ function buildPoster(hon) {
         p2 ? h("figure", { class: "p-photo2", style: "margin:0" }, h("img", { src: p2.data, alt: "" }), p2.legende ? h("figcaption", null, p2.legende) : null) : null)),
     h("div", { class: "p-foot" }, h("span", null, CONFIG.EVENEMENT), h("span", null, "Exposition des archives")));
 }
+const posterOver = el => [...el.querySelectorAll(".p-bio,.p-side")].some(x => x.scrollHeight > x.clientHeight + 1);
+// Un texte court est agrandi pour remplir la page ; un texte long est réduit jusqu'à une taille encore lisible (0.85),
+// puis continue sur des pages supplémentaires (voir paginatePoster) : la longueur n'est pas limitée.
+const FS_MIN = 0.85;
 function fitPoster(el) {
   let fs = 1.25; el.style.setProperty("--fs", fs);
-  const over = () => [...el.querySelectorAll(".p-bio,.p-side")].some(x => x.scrollHeight > x.clientHeight + 1);
-  while (over() && fs > 0.55) { fs -= 0.04; el.style.setProperty("--fs", fs.toFixed(2)); }
+  while (posterOver(el) && fs > FS_MIN) { fs = Math.max(FS_MIN, fs - 0.04); el.style.setProperty("--fs", fs.toFixed(2)); }
   el.dataset.fit = fs.toFixed(2);
   return fs;
+}
+// Remplit la zone de texte avec autant de mots que possible ; renvoie les paragraphes restants.
+function fillBio(bio, paras) {
+  const over = () => bio.scrollHeight > bio.clientHeight + 1;
+  const rest = [...paras];
+  let placed = 0;
+  while (rest.length) {
+    const words = rest[0].split(/\s+/);
+    const p = h("p", null, rest[0]); bio.append(p);
+    if (!over()) { rest.shift(); placed++; continue; }
+    let lo = 0, hi = words.length - 1;
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); p.textContent = words.slice(0, mid).join(" "); if (over()) hi = mid - 1; else lo = mid; }
+    if (lo === 0 && !placed) lo = Math.min(words.length, 8); // garde-fou : une page ne reste jamais vide
+    if (lo === 0) p.remove(); else { p.textContent = words.slice(0, lo).join(" "); rest[0] = words.slice(lo).join(" "); }
+    break;
+  }
+  return rest;
+}
+// Répartit la biographie (et, si besoin, le message) sur autant de pages que nécessaire. Le poster doit être dans le document.
+function paginatePoster(el, hon) {
+  const pages = [el];
+  if (!posterOver(el)) { el.dataset.pages = 1; return pages; }
+  const P = mergedPortrait(hon);
+  let paras = txt(P.bio).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+  const bio = el.querySelector(".p-bio");
+  bio.querySelectorAll("p").forEach(p => p.remove());
+  const side = el.querySelector(".p-side");
+  let msg = null;
+  if (side.scrollHeight > side.clientHeight + 1) { msg = side.querySelector(".p-msg"); if (msg) msg.remove(); }
+  paras = fillBio(bio, paras);
+  const fs = el.style.getPropertyValue("--fs") || "1";
+  const newPage = () => {
+    const pg = h("div", { class: el.className + " cont", style: `--fs:${fs}` },
+      h("div", { class: "p-head" }, h("div", null, h("div", { class: "kick" }, "Nos anciens à l'honneur"), h("div", { class: "ecole" }, CONFIG.ECOLE)), h("div", { class: "sp" }),
+        h("div", { class: "p-badge" }, h("b", null, "50"), h("span", null, "ANS"))),
+      h("div", { class: "p-contname" }, P.titre, h("small", null, "suite")),
+      h("div", { class: "p-body" }, h("div", { class: "p-bio" })),
+      h("div", { class: "p-foot" }, h("span", null, CONFIG.EVENEMENT), h("span", null, "Exposition des archives")));
+    pages.at(-1).after(pg); pages.push(pg); return pg;
+  };
+  while (paras.length) { const pg = newPage(); paras = fillBio(pg.querySelector(".p-bio"), paras); }
+  if (msg) {
+    let lastBio = pages.at(-1).querySelector(".p-bio");
+    lastBio.append(msg);
+    if (lastBio.scrollHeight > lastBio.clientHeight + 1) { msg.remove(); lastBio = newPage().querySelector(".p-bio"); lastBio.append(msg); }
+    msg.style.marginTop = "calc(8*var(--u))";
+  }
+  pages.forEach((pg, i) => { const f = pg.querySelector(".p-foot span:last-child"); if (f) f.textContent = `Exposition des archives · page ${i + 1}/${pages.length}`; pg.dataset.pages = pages.length; });
+  return pages;
 }
 function waitImages(el) { return Promise.all([...el.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))); }
 async function mountPreview(box, hon) {
   const poster = buildPoster(hon);
-  const scaler = h("div", { class: "scaler" }, poster);
+  const stack = h("div", { style: "display:flex;flex-direction:column;gap:8mm" }, poster);
+  const scaler = h("div", { class: "scaler" }, stack);
   box.replaceChildren(scaler);
   await waitImages(poster);
   fitPoster(poster);
+  const pages = paginatePoster(poster, hon);
   const s = (box.clientWidth - 24) / poster.offsetWidth;
-  scaler.style.transform = `scale(${s})`; scaler.style.width = poster.offsetWidth + "px"; box.style.height = (poster.offsetHeight * s + 24) + "px";
+  scaler.style.transform = `scale(${s})`; scaler.style.width = poster.offsetWidth + "px"; box.style.height = (stack.offsetHeight * s + 24) + "px";
+  const sticky = box.closest(".sticky"); if (sticky) sticky.style.position = pages.length > 1 ? "static" : "";
   return poster;
 }
 async function printPosters(hons) {
   if (!hons.length) return toast("Aucun portrait à imprimer");
   const area = $("#print-area"); area.replaceChildren();
   const formats = new Set();
-  for (const hon of hons) { const p = buildPoster(hon); formats.add(p.classList.contains("a4") ? "A4" : "A3"); area.append(p); }
+  const items = [];
+  for (const hon of hons) { const p = buildPoster(hon); formats.add(p.classList.contains("a4") ? "A4" : "A3"); area.append(p); items.push([p, hon]); }
   $("#page-size").textContent = `@page{size:${formats.size === 1 ? [...formats][0] : "A3"} portrait;margin:0}`;
   area.style.cssText = "display:block;position:fixed;left:-99999px;top:0";
   await waitImages(area);
-  area.querySelectorAll(".poster").forEach(fitPoster);
+  items.forEach(([p, hon]) => { fitPoster(p); paginatePoster(p, hon); });
   area.style.cssText = "";
   if (formats.size > 1) toast("Formats mélangés : imprimez les A3 et les A4 séparément");
   else if (IN_FRAME) toast("Si l'impression ne s'ouvre pas, ouvrez la page directement dans votre navigateur");
@@ -1126,7 +1185,7 @@ function renderDetail() {
   const draft = { ...mergedPortrait(x) };
   const prev = h("div", { class: "preview" });
   const refresh = debounce(() => mountPreview(prev, { ...x, portrait: draft }).then(p => {
-    const fit = +p.dataset.fit; $("#fitinfo").textContent = fit < 0.97 ? `Texte réduit à ${Math.round(fit * 100)} % pour tenir sur l'affiche${fit <= 0.6 ? " : raccourcissez la biographie" : ""}.` : "";
+    const n = +p.dataset.pages || 1; $("#fitinfo").textContent = n > 1 ? `Le portrait occupe ${n} pages (le texte continue automatiquement).` : "";
   }), 400);
   A.refresh = refresh;
   const fld = (k, l, ta, cls) => {
