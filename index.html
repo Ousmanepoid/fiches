@@ -391,6 +391,7 @@ function noteInfoBody() {
       li("Tant que vous n'avez pas envoyé la fiche, vos réponses restent ", h("b", null, "sur votre téléphone"), ". Elles ne sont envoyées sur aucun serveur."),
       li("À l'envoi, la fiche part sous forme de document Word, par WhatsApp ou par e-mail, vers le comité. Ces messageries sont des services tiers, soumis à leurs propres règles."),
       li("Les fiches reçues sont conservées sur l'ordinateur du comité. Seuls les membres du comité d'organisation y ont accès."),
+      li("Pour rédiger votre portrait, le comité peut s'aider d'un assistant de rédaction en ligne : il ne reçoit alors que le contenu de votre fiche, sans votre téléphone, votre e-mail ni votre signature. Le texte est ensuite relu et corrigé par le comité."),
       li(`Elles sont conservées ${CONFIG.CONSERVATION || "le temps nécessaire à l'exposition"}.`)),
     h("h3", null, "Vos droits"),
     h("ul", { style: "margin:0;padding-left:20px" },
@@ -420,6 +421,7 @@ h("span", null, "Cliquez sur ", h("b", null, "+ Ajouter des honorés"), " et sai
        h("span", null, "Si une fiche corrigée est renvoyée, la nouvelle version remplace l'ancienne et un avertissement s'affiche.")),
     h("h3", null, "3. Rédiger le portrait"),
     ol(h("span", null, "Cliquez sur le nom de l'honoré. ", h("b", null, "Générer un brouillon"), " rédige une biographie à partir de ses réponses : relisez et corrigez-la."),
+       h("span", null, "Pour un texte plus fluide, cliquez sur ", h("b", null, "✨ Copier pour une IA"), ", collez dans un assistant (Claude, ChatGPT…), puis recollez sa biographie dans le champ et relisez-la. Le téléphone, l'e-mail et la signature ne sont pas copiés."),
        h("span", null, "Choisissez les photos et le format (A3 ou A4). L'aperçu se met à jour en direct et le texte est réduit pour tenir sur l'affiche."),
        h("span", null, "Avant d'imprimer, vérifiez les avertissements : informations à ne pas publier, autorisation non cochée, demande de relecture.")),
     h("h3", null, "4. Relire et imprimer"),
@@ -806,29 +808,89 @@ function brouillonBio(r) {
   const f = r.civilite === "Madame";
   const Il = f ? "Elle" : "Il", il = f ? "elle" : "il", le = f ? "la" : "le";
   const nom = [txt(r.prenoms), txt(r.nom)].filter(Boolean).join(" ") || nomComplet(r) || "Notre ancien élève";
+  // Une réponse écrite à la première personne (« j'ai… ») est citée entre guillemets ; sinon elle est intégrée à la phrase.
+  const un = s => txt(s).replace(/\s*\n+\s*/g, " ");
+  const fp = s => /\b(je|j|m|me|moi|mon|ma|mes|nous|notre|nos)\b/i.test(s.replace(/[’']/g, " "));
+  const lc = s => /^[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
+  const cite = (s, amorce) => { s = un(s); if (!s) return ""; return fp(s) ? `${amorce} : « ${phrase(s)} »` : `${amorce} : ${phrase(s)}`; };
+  const join = a => a.filter(Boolean).join(" ");
   const P = [];
+
+  // 1. Présentation et années à l'école
   let p1 = nom + (txt(r.naissance) ? ` (${txt(r.naissance)})` : "") + " a fréquenté notre école";
   if (txt(r.annee_entree) && txt(r.annee_sortie)) p1 += ` de ${txt(r.annee_entree)} à ${txt(r.annee_sortie)}`;
-  if (txt(r.surnom)) p1 += `, où ses camarades l'appelaient « ${txt(r.surnom)} »`;
+  else if (txt(r.annee_sortie)) p1 += ` jusqu'en ${txt(r.annee_sortie)}`;
+  const ORDRE = ["CI", "CP", "CE1", "CE2", "CM1", "CM2"];
+  const cl = (Array.isArray(r.classes) ? r.classes : []).filter(c => ORDRE.includes(c)).sort((a, b) => ORDRE.indexOf(a) - ORDRE.indexOf(b));
+  if (cl.length > 1) p1 += `, du ${cl[0]} au ${cl[cl.length - 1]}`; else if (cl.length === 1) p1 += `, en ${cl[0]}`;
   p1 += ".";
-  if (txt(r.diplome)) p1 += ` ${Il} y obtient : ${phrase(r.diplome)}`;
-  if (txt(r.souvenir)) p1 += ` Son plus beau souvenir : ${phrase(r.souvenir)}`;
+  if (txt(r.surnom)) p1 += ` On l'y appelait « ${txt(r.surnom)} ».`;
+  if (txt(r.diplome)) p1 += ` Sa scolarité primaire s'achève par : ${phrase(un(r.diplome))}`;
   P.push(p1);
-  const et = (r.etudes || []).filter(isFilledObj);
+
+  // 2. Souvenirs de l'école
+  const so = join([cite(r.souvenir, `${Il} garde en mémoire`), cite(r.anecdote, "Une anecdote de cette époque"),
+    cite(r.maitre_marquant, "Parmi ses maîtres"), cite(r.appris, "Ce que l'école lui a appris")]);
+  if (so) P.push(so);
+
+  // 3. Études
+  const et = (Array.isArray(r.etudes) ? r.etudes : []).filter(isFilledObj);
   if (et.length) P.push(`Après l'école primaire, ${il} poursuit sa formation : ` + et.map(e => [txt(e.diplome), txt(e.etablissement) && `(${txt(e.etablissement)}${txt(e.periode) ? ", " + txt(e.periode) : ""})`].filter(Boolean).join(" ")).join(" ; ") + ".");
-  const ca = (r.carriere || []).filter(isFilledObj);
-  let p3 = "";
-  if (ca.length) p3 += `Son parcours professionnel ${le} mène à ces responsabilités : ` + ca.map(e => [txt(e.poste), txt(e.organisation) && "— " + txt(e.organisation), txt(e.periode) && `(${txt(e.periode)})`].filter(Boolean).join(" ")).join(" ; ") + ".";
-  else if (txt(r.profession)) p3 += `${Il} est aujourd'hui ${txt(r.profession)}.`;
-  if (txt(r.realisations)) p3 += ` Parmi ses fiertés : ${phrase(r.realisations)}`;
-  if (txt(r.distinctions)) p3 += ` Distinctions : ${phrase(r.distinctions)}`;
-  if (p3) P.push(p3.trim());
+
+  // 4. Carrière
+  const ca = (Array.isArray(r.carriere) ? r.carriere : []).filter(isFilledObj);
   let p4 = "";
-  if (txt(r.lien_ecole)) p4 += `Fidèle à ses racines : ${phrase(r.lien_ecole)}`;
-  if (txt(r.engagements)) p4 += ` Engagement : ${phrase(r.engagements)}`;
-  if (txt(r.valeurs)) p4 += ` Les valeurs qui ${le} guident : ${phrase(r.valeurs)}`;
-  if (p4) P.push(p4.trim());
+  if (ca.length) p4 += `Sur le plan professionnel, ${il} a notamment exercé : ` + ca.map(e => [txt(e.poste), txt(e.organisation) && "— " + txt(e.organisation), txt(e.periode) && `(${txt(e.periode)})`].filter(Boolean).join(" ")).join(" ; ") + ".";
+  else if (txt(r.profession)) p4 += `${Il} est aujourd'hui ${lc(txt(r.profession))}.`;
+  p4 = join([p4, cite(r.realisations, "Parmi ses fiertés"), txt(r.distinctions) ? `Distinctions : ${phrase(un(r.distinctions))}` : "", cite(r.moment_decisif, "Un moment décisif de son parcours")]);
+  if (p4) P.push(p4);
+
+  // 5. Engagement et valeurs
+  const p5 = join([cite(r.lien_ecole, "Resté proche de l'école"), cite(r.engagements, "Ses engagements"), cite(r.passions, "Ses passions"), cite(r.valeurs, `Les valeurs qui ${le} guident`)]);
+  if (p5) P.push(p5);
   return P.join("\n\n");
+}
+
+/* Texte à coller dans un assistant de rédaction (Claude, ChatGPT…). Les coordonnées et la signature n'y figurent pas. */
+const IA_EXCLUS = ["telephone", "email", "usages", "relire", "signature_nom", "lieu", "contacts_complement", "ne_pas_publier", "residence"];
+function promptIA(x) {
+  const r = x.reponses || {};
+  const f = r.civilite === "Madame";
+  const lignes = [];
+  STEPS.forEach(s => (s.champs || []).forEach(c => {
+    if (!c.k || c.type === "note" || c.type === "photos" || IA_EXCLUS.includes(c.k)) return;
+    const v = r[c.k]; if (!isFilled(v)) return;
+    let t;
+    if (Array.isArray(v)) t = v.map(it => typeof it === "object" ? (c.cols || []).map(k => txt(it[k.k]) && `${k.l} : ${txt(it[k.k])}`).filter(Boolean).join(", ") : txt(it)).filter(Boolean).map(l => "  - " + l).join("\n");
+    else t = txt(v);
+    if (txt(t)) lignes.push(`${c.l.replace(/\s+/g, " ")}\n${Array.isArray(v) ? t : "  " + t.replace(/\n/g, "\n  ")}`);
+  }));
+  const interdit = txt(r.ne_pas_publier);
+  return [
+    `Tu es rédacteur pour l'exposition des archives du cinquantenaire de ${CONFIG.ECOLE_DE}. À partir de la fiche ci-dessous, rédige la biographie d'un portrait affiché sur une affiche.`,
+    "",
+    "Consignes :",
+    "- Français soigné, ton chaleureux et sobre, à la troisième personne.",
+    `- ${f ? "Accorde tout au féminin (la personne est une femme)." : "Accorde tout au masculin (la personne est un homme)."}`,
+    "- 3 à 4 paragraphes courts, environ 200 mots au total. Aucun titre, aucune liste.",
+    "- N'utilise QUE les informations de la fiche. N'invente aucun fait, aucune date, aucun nom. Si une information manque, n'en parle pas.",
+    "- Transforme les réponses écrites à la première personne en récit à la troisième personne ; tu peux garder une courte citation entre guillemets pour une anecdote ou un message.",
+    interdit ? `- Ne mentionne surtout pas : ${interdit.replace(/\s*\n+\s*/g, " ; ")}` : null,
+    "- Réponds uniquement par le texte de la biographie, sans introduction ni commentaire.",
+    "",
+    "FICHE :", "", lignes.join("\n\n")
+  ].filter(l => l !== null).join("\n");
+}
+async function copierPourIA(x) {
+  if (!(await askConfirm("Les réponses de l'honoré(e) (sans téléphone, e-mail ni signature) vont être copiées. Vous les collerez dans un assistant en ligne, qui est un service tiers. Assurez-vous que la note d'information le prévoit et retirez les données sensibles si besoin.", "Copier"))) return;
+  const t = promptIA(x);
+  try { await navigator.clipboard.writeText(t); toast("Copié : collez dans votre assistant, puis recollez la biographie ici"); }
+  catch {
+    const ta = h("textarea", { style: "min-height:300px;font-size:14px" }); ta.value = t;
+    const dlg = h("dialog", { style: "max-width:680px" }, h("div", { class: "card" }, h("h2", null, "Texte à copier"), h("p", { class: "muted" }, "Sélectionnez tout (Ctrl+A) puis copiez (Ctrl+C)."), ta,
+      h("div", { class: "nav" }, h("span"), h("button", { class: "btn", onclick: () => dlg.close() }, "Fermer"))));
+    dlg.addEventListener("close", () => dlg.remove()); document.body.append(dlg); dlg.showModal(); ta.select();
+  }
 }
 function portraitDefaults(hon) {
   const r = hon.reponses || {}; const ph = hon.photos || [];
@@ -1088,6 +1150,8 @@ function renderDetail() {
     fld("accroche", "Accroche (trois mots, phrase courte)"),
     bioBox,
     h("button", { class: "btn ghost small", onclick: async () => { if (txt(draft.bio) && !(await askConfirm("Remplacer la biographie par un nouveau brouillon généré à partir de la fiche ?", "Remplacer"))) return; draft.bio = brouillonBio(r); bioBox.querySelector("textarea").value = draft.bio; refresh(); } }, "↻ Générer un brouillon depuis la fiche"),
+    vide ? null : h("button", { class: "btn ghost small", title: "Copie la fiche avec une consigne de rédaction, à coller dans Claude, ChatGPT…", onclick: () => copierPourIA(x) }, "✨ Copier pour une IA"),
+    vide ? null : h("p", { class: "muted", style: "margin:0 0 6px" }, "Pour un texte plus fluide : copiez la fiche, collez-la dans un assistant (Claude, ChatGPT…), puis recollez sa biographie dans le champ ci-dessus et relisez-la."),
     fld("citation", "Citation ou devise", true), fld("message", "Message aux élèves", true),
     h("div", { class: "grid2" }, photoSel("photo1", "Photo principale"), photoSel("photo2", "Photo secondaire")),
     h("div", null, h("label", { class: "f" }, "Format d'impression"), h("select", { onchange: e => { draft.format = e.target.value; refresh(); } },
