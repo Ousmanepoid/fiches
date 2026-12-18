@@ -418,7 +418,7 @@ function guideComiteBody() {
   return h("div", null,
     h("h3", null, "1. Inviter les honorés"),
     ol(h("span", null, "Cliquez d'abord sur ", h("b", null, "Contact du comité"), " et renseignez le nom et le numéro WhatsApp qui reçoivent les fiches. Ils sont ajoutés aux liens d'invitation."),
-h("span", null, "Cliquez sur ", h("b", null, "+ Ajouter des honorés"), " et saisissez une personne par ligne : ", h("code", null, "Nom ; téléphone ; catégorie"), ". Vous pouvez coller une liste depuis un tableur."),
+h("span", null, "Cliquez sur ", h("b", null, "+ Ajouter des honorés"), " et saisissez une personne par ligne : ", h("code", null, "Nom ; téléphone ; catégorie"), ". Vous pouvez coller une liste depuis un tableur, ou utiliser ", h("b", null, "Importer une liste (CSV)"), " avec un fichier aux colonnes Nom, Prénom, Téléphone, Catégorie (un modèle est proposé)."),
        h("span", null, "Dans la liste, cliquez sur ", h("b", null, "WhatsApp"), " : un message d'invitation avec un lien personnel s'ouvre. Le statut passe à « Lien envoyé ».")),
     h("h3", null, "2. Recevoir les fiches"),
     ol(h("span", null, "Enregistrez sur l'ordinateur les documents Word reçus par WhatsApp ou e-mail."),
@@ -1095,6 +1095,7 @@ function renderDashboard() {
       Object.entries(STATUTS).filter(([k]) => counts[k]).map(([k, l]) => h("span", { class: "stat" + (A.filtre === k ? " on" : ""), onclick: () => { A.filtre = A.filtre === k ? "" : k; renderDashboard(); } }, l, h("b", null, counts[k])))),
     h("div", { class: "toolbar" },
       h("button", { class: "btn", onclick: openAdd }, "+ Ajouter des honorés"),
+      h("button", { class: "btn sec", onclick: openCsv, title: "Ajouter plusieurs personnes d'un coup depuis un fichier .csv" }, "Importer une liste (CSV)"),
       h("button", { class: "btn or", onclick: () => importer.click() }, "Importer des fiches reçues"), importer,
       h("input", { type: "text", id: "search", placeholder: "Rechercher…", value: A.q, oninput: e => { A.q = e.target.value; const p = e.target.selectionStart; renderDashboard(); const s = $("#search"); s.focus(); s.setSelectionRange(p, p); } }),
       h("span", { style: "flex:1" }),
@@ -1145,6 +1146,81 @@ function openAdd() {
       } }, "Ajouter"))));
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg); dlg.showModal(); ta.focus();
+}
+
+/* ---- Ajout de plusieurs honorés par fichier .csv (colonnes : Nom, Prénom, Téléphone, Catégorie) ---- */
+function decodeCsv(buf) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { return new TextDecoder("windows-1252").decode(buf); } // Excel en français enregistre souvent en Windows-1252
+}
+function parseCsv(text) {
+  text = text.replace(/^﻿/, "");
+  const first = text.split(/\r?\n/).find(l => l.trim()) || "";
+  const cnt = c => first.split(c).length - 1;
+  const delim = [";", "\t", ","].sort((a, b) => cnt(b) - cnt(a))[0];
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); f = ""; rows.push(row); row = []; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => txt(x)));
+}
+const normCol = s => txt(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+function csvToHonores(rows) {
+  const head = (rows[0] || []).map(normCol);
+  const find = fn => head.findIndex(fn);
+  let idx = { nom: find(h => h === "nom" || h === "nomdefamille"), prenom: find(h => h.startsWith("prenom")),
+    tel: find(h => /tel|numero|phone|whatsapp|portable|mobile/.test(h)), cat: find(h => h.startsWith("categ")) };
+  const hasHead = idx.nom >= 0 || idx.prenom >= 0;
+  if (!hasHead) idx = { nom: 0, prenom: 1, tel: 2, cat: 3 };
+  const get = (r, i) => i >= 0 ? txt(r[i]) : "";
+  const exist = new Set(A.list.map(x => normCol(x.nom)));
+  const out = [], doublons = [], sansNom = [];
+  (hasHead ? rows.slice(1) : rows).forEach(r => {
+    const nom = [get(r, idx.prenom), get(r, idx.nom)].filter(Boolean).join(" ");
+    if (!nom) return sansNom.push(r);
+    const k = normCol(nom);
+    if (exist.has(k)) return doublons.push(nom);
+    exist.add(k);
+    out.push({ nom, telephone: get(r, idx.tel), categorie: get(r, idx.cat) });
+  });
+  return { out, doublons, sansNom: sansNom.length, hasHead };
+}
+function openCsv() {
+  let res = null;
+  const info = h("div"), go = h("button", { class: "btn", disabled: true }, "Ajouter");
+  const input = h("input", { type: "file", accept: ".csv,.txt,text/csv", style: "margin:10px 0", onchange: async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { res = csvToHonores(parseCsv(decodeCsv(await f.arrayBuffer()))); } catch { res = null; }
+    if (!res || (!res.out.length && !res.doublons.length)) { info.replaceChildren(h("div", { class: "notice err" }, "Aucune personne trouvée dans ce fichier. Vérifiez qu'il contient au moins une colonne Nom ou Prénom.")); go.disabled = true; return; }
+    info.replaceChildren(
+      h("div", { class: "notice ok" }, `${res.out.length} personne(s) à ajouter.`,
+        res.doublons.length ? ` ${res.doublons.length} déjà présente(s) dans la liste (ignorée(s)).` : "", res.sansNom ? ` ${res.sansNom} ligne(s) sans nom ignorée(s).` : "",
+        !res.hasHead ? " Pas d'en-tête reconnu : colonnes lues dans l'ordre Nom, Prénom, Téléphone, Catégorie." : ""),
+      res.out.length ? h("div", { style: "overflow-x:auto;max-height:240px;overflow-y:auto;margin-top:8px" }, h("table", { class: "list" },
+        h("thead", null, h("tr", null, ["Nom complet", "Téléphone", "Catégorie"].map(t => h("th", null, t)))),
+        h("tbody", null, res.out.slice(0, 50).map(p => h("tr", null, h("td", null, p.nom), h("td", null, p.telephone), h("td", null, p.categorie)))))) : null,
+      res.out.length > 50 ? h("p", { class: "muted" }, `… et ${res.out.length - 50} autre(s).`) : null);
+    go.disabled = !res.out.length; go.textContent = res.out.length ? `Ajouter ${res.out.length} honoré(s)` : "Ajouter";
+  } });
+  go.onclick = async () => {
+    if (!res || !res.out.length) return;
+    for (const p of res.out) { const x = newRec(p); await store.put(x); A.list.push(x); }
+    dlg.close(); toast(res.out.length + " honoré(s) ajouté(s)"); renderDashboard();
+  };
+  const modele = () => download(new Blob(["﻿Nom;Prénom;Téléphone;Catégorie\r\nNdiaye;Aminata;77 123 45 67;Réussite professionnelle\r\nDiop;Moussa;;Pionnier\r\n"], { type: "text/csv" }), "modele-honores.csv");
+  const dlg = h("dialog", { style: "max-width:680px" }, h("div", { class: "card" }, h("h2", null, "Importer une liste (CSV)"),
+    h("p", { class: "muted" }, "Fichier .csv avec les colonnes ", h("b", null, "Nom, Prénom, Téléphone, Catégorie"), " (la première ligne contient les titres). Le téléphone et la catégorie sont facultatifs. Dans Excel : Enregistrer sous → « CSV (séparateur : point-virgule) » ou « CSV UTF-8 »."),
+    h("p", null, h("a", { href: "#", onclick: e => { e.preventDefault(); modele(); } }, "Télécharger un modèle de fichier")),
+    h("p", { class: "muted" }, "Astuce : mettez la colonne Téléphone au format Texte pour ne pas perdre le 0 du début."),
+    input, info,
+    h("div", { class: "nav" }, h("button", { class: "btn sec", onclick: () => dlg.close() }, "Annuler"), go)));
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg); dlg.showModal();
 }
 
 async function importFiles(files) {
