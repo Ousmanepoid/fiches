@@ -1149,6 +1149,8 @@ function openAdd() {
 }
 
 /* ---- Ajout de plusieurs honorés par fichier .csv (colonnes : Nom, Prénom, Téléphone, Catégorie) ---- */
+const NEANT = "NEANT";
+const valeur = v => { v = txt(v); return v && v.toUpperCase() !== NEANT ? v : ""; }; // NEANT = « pas de valeur »
 function decodeCsv(buf) {
   try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { return new TextDecoder("windows-1252").decode(buf); } // Excel en français enregistre souvent en Windows-1252
 }
@@ -1186,7 +1188,7 @@ function csvToHonores(rows) {
     const k = normCol(nom);
     if (exist.has(k)) return doublons.push(nom);
     exist.add(k);
-    out.push({ nom, telephone: get(r, idx.tel), categorie: get(r, idx.cat) });
+    out.push({ nom, telephone: get(r, idx.tel) || NEANT, categorie: get(r, idx.cat) || NEANT }); // colonne vide → NEANT
   });
   return { out, doublons, sansNom: sansNom.length, hasHead };
 }
@@ -1214,7 +1216,7 @@ function openCsv() {
   };
   const modele = () => download(new Blob(["﻿Nom;Prénom;Téléphone;Catégorie\r\nNdiaye;Aminata;77 123 45 67;Réussite professionnelle\r\nDiop;Moussa;;Pionnier\r\n"], { type: "text/csv" }), "modele-honores.csv");
   const dlg = h("dialog", { style: "max-width:680px" }, h("div", { class: "card" }, h("h2", null, "Importer une liste (CSV)"),
-    h("p", { class: "muted" }, "Fichier .csv avec les colonnes ", h("b", null, "Nom, Prénom, Téléphone, Catégorie"), " (la première ligne contient les titres). Le téléphone et la catégorie sont facultatifs. Dans Excel : Enregistrer sous → « CSV (séparateur : point-virgule) » ou « CSV UTF-8 »."),
+    h("p", { class: "muted" }, "Fichier .csv avec les colonnes ", h("b", null, "Nom, Prénom, Téléphone, Catégorie"), " (la première ligne contient les titres). Le téléphone et la catégorie sont facultatifs : une valeur vide est remplacée par « NEANT ». Dans Excel : Enregistrer sous → « CSV (séparateur : point-virgule) » ou « CSV UTF-8 »."),
     h("p", null, h("a", { href: "#", onclick: e => { e.preventDefault(); modele(); } }, "Télécharger un modèle de fichier")),
     h("p", { class: "muted" }, "Astuce : mettez la colonne Téléphone au format Texte pour ne pas perdre le 0 du début."),
     input, info,
@@ -1247,7 +1249,7 @@ async function importFiles(files) {
       if (!x) { x = newRec({ nom }); A.list.push(x); }
       const deja = x.reponses && Object.keys(x.reponses).length && x.statut !== "recu";
       Object.assign(x, { fiche_id: data.fiche_id, reponses: r, photos: data.photos || [], recu_le: data.envoye_le,
-        telephone: x.telephone || txt(r.telephone), maj_recue: !!deja,
+        telephone: valeur(x.telephone) || txt(r.telephone) || x.telephone || "", maj_recue: !!deja,
         statut: ["a_envoyer", "envoye"].includes(x.statut) ? "recu" : x.statut, updated_at: new Date().toISOString() });
       await store.put(x); fiches++;
     } else erreurs.push(`${f.name} (format inconnu : ce fichier ne vient pas de cet outil)`);
@@ -1268,7 +1270,7 @@ function exportBackup() {
   if (IN_FRAME) toast("Si rien ne se télécharge, ouvrez la page directement dans votre navigateur");
 }
 function exportCsv() {
-  const cols = [["nom", x => x.nom], ["statut", x => STATUTS[x.statut]], ["categorie", x => x.categorie], ["telephone", x => x.telephone || x.reponses?.telephone], ["email", x => x.reponses?.email],
+  const cols = [["nom", x => x.nom], ["statut", x => STATUTS[x.statut]], ["categorie", x => x.categorie], ["telephone", x => valeur(x.telephone) || x.reponses?.telephone || x.telephone], ["email", x => x.reponses?.email],
     ["profession", x => x.reponses?.profession], ["annees_ecole", x => [x.reponses?.annee_entree, x.reponses?.annee_sortie].filter(Boolean).join("-")],
     ["autorisations", x => (x.reponses?.usages || []).join(" ")], ["ne_pas_publier", x => x.reponses?.ne_pas_publier], ["souhaite_relire", x => x.reponses?.relire ? "oui" : ""],
     ["photos", x => (x.photos || []).length], ["fiche_recue_le", x => x.recu_le ? x.recu_le.slice(0, 10) : ""]];
