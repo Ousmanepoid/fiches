@@ -70,3 +70,7 @@ Dans l'onglet « Rédaction » d'un honoré : **Portrait Word (.docx)** téléch
 ## Mettre des passages en gras
 
 Dans la biographie, un passage entouré de deux astérisques, par exemple `**Prix national de l'enseignement 2015**`, est imprimé en gras (affiche, PDF et Word). Sélectionnez le texte puis cliquez sur « G Mettre en gras la sélection ». Le brouillon automatique met déjà en gras le nom, les distinctions et le maître marquant ; la consigne « Copier pour une IA » demande aussi à l'assistant de marquer les passages importants.
+
+## Taille des photos
+
+Dans l'onglet « Rédaction », un curseur « Taille » (de 40 % à 180 %) règle la photo principale et chacune des photos du bas. L'aperçu, le PDF et le Word suivent. La légende s'affiche toujours sous sa photo, centrée.

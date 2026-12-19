@@ -120,8 +120,8 @@ dialog .card{margin:0;border:0}
   border:calc(1.2*var(--u)) solid var(--or2);font-weight:800;line-height:.85}
 .p-badge b{font-size:calc(15*var(--u))}
 .p-badge span{font-family:system-ui,Arial,sans-serif;font-size:calc(4*var(--u));letter-spacing:.2em;margin-top:calc(1.2*var(--u))}
-.p-hero{display:grid;grid-template-columns:calc(108*var(--u)) 1fr;gap:calc(14*var(--u));padding:calc(16*var(--u)) calc(18*var(--u)) calc(10*var(--u))}
-.p-photo{width:calc(108*var(--u));height:calc(136*var(--u));background:#e9e3d4;border:calc(1.6*var(--u)) solid var(--or);box-shadow:calc(3*var(--u)) calc(3*var(--u)) 0 var(--vert);overflow:hidden;display:grid;place-items:center}
+.p-hero{--k:1;display:grid;grid-template-columns:calc(108*var(--u)*var(--k)) 1fr;gap:calc(14*var(--u));padding:calc(16*var(--u)) calc(18*var(--u)) calc(10*var(--u))}
+.p-photo{width:calc(108*var(--u)*var(--k));height:calc(136*var(--u)*var(--k));background:#e9e3d4;border:calc(1.6*var(--u)) solid var(--or);box-shadow:calc(3*var(--u)) calc(3*var(--u)) 0 var(--vert);overflow:hidden;display:grid;place-items:center}
 .p-photo img{width:100%;height:100%;object-fit:cover}
 .p-photo .ini{font-size:calc(40*var(--u));color:var(--vert);opacity:.5}
 .p-id{display:flex;flex-direction:column;justify-content:center}
@@ -142,9 +142,9 @@ dialog .card{margin:0;border:0}
 .p-msg h5{margin:0 0 calc(3*var(--u));font-family:system-ui,Arial,sans-serif;text-transform:uppercase;letter-spacing:.16em;color:var(--or2);font-size:calc(4*var(--u))}
 .p-msg div{font-size:calc(5.4*var(--u)*var(--fs));line-height:1.45}
 .p-gallery{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(6*var(--u))}
-.p-gallery figure{margin:0;flex:1 1 calc(60*var(--u));max-width:calc(88*var(--u))}
-.p-gallery img{width:100%;height:calc(52*var(--u));object-fit:cover;display:block;border:calc(1*var(--u)) solid #fff;box-shadow:0 0 0 calc(.4*var(--u)) var(--ligne)}
-.p-gallery figcaption{font-size:calc(4*var(--u));color:var(--gris);font-style:italic;margin-top:calc(1.5*var(--u))}
+.p-gallery figure{--k:1;margin:0;flex:none;width:calc(80*var(--u)*var(--k));max-width:100%}
+.p-gallery img{width:100%;height:calc(52*var(--u)*var(--k));object-fit:cover;display:block;border:calc(1*var(--u)) solid #fff;box-shadow:0 0 0 calc(.4*var(--u)) var(--ligne)}
+.p-gallery figcaption{font-size:calc(4.2*var(--u));color:var(--gris);font-style:italic;text-align:center;margin-top:calc(2*var(--u))}
 .p-foot{background:var(--vert);color:var(--or2);font-family:system-ui,Arial,sans-serif;font-size:calc(4.2*var(--u));letter-spacing:.14em;text-transform:uppercase;
   padding:calc(5*var(--u)) calc(18*var(--u));display:flex;justify-content:space-between;border-top:calc(1.2*var(--u)) solid var(--or)}
 .poster.cont .p-body{padding-top:calc(10*var(--u))}
@@ -932,6 +932,8 @@ function photosBas(hon) {
   const P = mergedPortrait(hon), ph = hon.photos || [];
   return ph.filter(p => p.id !== P.photo1 && (Array.isArray(P.photos_bas) ? P.photos_bas.includes(p.id) : true));
 }
+// Taille d'une photo choisie par le comité (en %, 40 à 180)
+const tailleOf = (P, id) => Math.min(1.8, Math.max(0.4, (+(P.tailles || {})[id] || 100) / 100));
 function buildPoster(hon) {
   const P = mergedPortrait(hon);
   const photos = hon.photos || [];
@@ -943,7 +945,7 @@ function buildPoster(hon) {
       h("div", null, h("div", { class: "kick" }, "Nos anciens à l'honneur"), h("div", { class: "ecole" }, CONFIG.ECOLE)),
       h("div", { class: "sp" }),
       h("div", { class: "p-badge" }, h("b", null, "50"), h("span", null, "ANS"))),
-    h("div", { class: "p-hero" },
+    h("div", { class: "p-hero", style: `--k:${p1 ? tailleOf(P, p1.id) : 1}` },
       h("div", { class: "p-photo" }, p1 ? h("img", { src: p1.data, alt: "" }) : h("div", { class: "ini" }, initials(P.titre))),
       h("div", { class: "p-id" },
         h("div", { class: "p-name" }, P.titre),
@@ -954,7 +956,7 @@ function buildPoster(hon) {
     h("div", { class: "p-body" },
       h("div", { class: "p-bio" }, h("h4", null, "Son parcours"), bioParas.map(t => h("p", null, ...richNodes(t)))),
       P.message ? h("div", { class: "p-msg p-extra" }, h("h5", null, "Son message aux élèves"), h("div", null, P.message)) : null,
-      bas.length ? h("div", { class: "p-gallery p-extra" }, bas.map(p => h("figure", null, h("img", { src: p.data, alt: "" }), p.legende ? h("figcaption", null, p.legende) : null))) : null),
+      bas.length ? h("div", { class: "p-gallery p-extra" }, bas.map(p => h("figure", { style: `--k:${tailleOf(P, p.id)}` }, h("img", { src: p.data, alt: "" }), p.legende ? h("figcaption", null, p.legende) : null))) : null),
     h("div", { class: "p-foot" }, h("span", null, CONFIG.EVENEMENT), h("span", null, "Exposition des archives")));
 }
 const posterOver = el => [...el.querySelectorAll(".p-bio,.p-body")].some(x => x.scrollHeight > x.clientHeight + 1);
@@ -1115,14 +1117,15 @@ async function buildPortraitDocx(hon) {
 
   // --- corps : photo + identité
   const p1 = photos.find(p => p.id === P.photo1);
-  const photoCell = p1 ? cell(108, Pa(await pic(p1, 108, 136, { u: 1.6, c: OR }), { line: 1 }), { v: "top" })
+  const kp = p1 ? tailleOf(P, p1.id) : 1, wp = 108 * kp;
+  const photoCell = p1 ? cell(wp, Pa(await pic(p1, wp, 136 * kp, { u: 1.6, c: OR }), { line: 1 }), { v: "top" })
     : cell(108, Pa(R(initials(P.titre), { u: 40, c: VERT }), { jc: "center", before: 45 }), { fill: "E9E3D4", v: "top", bdr: ["top", "left", "bottom", "right"].map(s => bd(s, OR, 1.6)).join("") });
   const id = [Pa(R(P.titre, { b: true, u: 19, c: VERT }), { line: 1.05 })];
   if (txt(P.sous_titre)) id.push(Pa(R(P.sous_titre, { i: true, u: 8.2, c: "3C4A42" }), { before: 4 }));
   if (txt(P.promo)) id.push(Pa(R(" " + P.promo + " ", { sans: true, u: 4.6, c: "FFFFFF", shd: VERT, sp: 16 }), { before: 6 }));
   if (txt(P.accroche)) id.push(Pa(R(P.accroche, { u: 6.4, c: "5B4A1B" }), { before: 8, l: 5, bdr: bd("left", OR, 1.4) }));
   if (txt(P.citation)) id.push(Pa(R("\u201C", { u: 24, c: OR }), { before: 5, line: 0.6 }) + Pa(R(P.citation, { i: true, u: 6 * fs, c: VERT }), { before: 0 }));
-  let body = table([108, 14, 139], [{ h: 136 + 26, cells: photoCell + cell(14, Pa("")) + cell(139, id.join(""), { v: "center" }) }], { ind: 18 });
+  let body = table([p1 ? wp : 108, 14, 261 - 14 - (p1 ? wp : 108)], [{ h: 136 * kp + 26, cells: photoCell + cell(14, Pa("")) + cell(261 - 14 - (p1 ? wp : 108), id.join(""), { v: "center" }) }], { ind: 18 });
   body = Pa("", { exact: 16 }) + body + gap(6);
 
   // --- biographie
@@ -1135,10 +1138,15 @@ async function buildPortraitDocx(hon) {
 
   // --- photos du bas (3 par ligne)
   const bas = photosBas(hon);
-  for (let i = 0; i < bas.length; i += 3) {
-    const row = bas.slice(i, i + 3), ws = row.map(() => 87);
+  // rangées remplies tant que la largeur disponible (261) n'est pas dépassée
+  const rows = []; let cur = [], used = 0;
+  for (const p of bas) { const w = 80 * tailleOf(P, p.id) + 7; if (cur.length && used + w > 261) { rows.push(cur); cur = []; used = 0; } cur.push(p); used += w; }
+  if (cur.length) rows.push(cur);
+  for (const row of rows) {
+    const ws = row.map(p => 80 * tailleOf(P, p.id) + 7);
     let cells = "";
-    for (const p of row) cells += cell(87, Pa(await pic(p, 80, 52, { u: 1, c: "FFFFFF" }), { jc: "center", line: 1 }) + (txt(p.legende) ? Pa(R(p.legende, { i: true, u: 4, c: GRIS }), { jc: "center", before: 1.5, line: 1.1 }) : Pa("", { exact: 1 })), { mar: [0, 3, 0, 3] });
+    for (const [i, p] of row.entries()) { const k = tailleOf(P, p.id);
+      cells += cell(ws[i], Pa(await pic(p, 80 * k, 52 * k, { u: 1, c: "FFFFFF" }), { jc: "center", line: 1 }) + (txt(p.legende) ? Pa(R(p.legende, { i: true, u: 4.2, c: GRIS }), { jc: "center", before: 2, line: 1.1 }) : Pa("", { exact: 1 })), { mar: [0, 3, 0, 3] }); }
     body += gap(8) + table(ws, [{ cells }], { jc: "center" });
   }
   body += gap(2);
@@ -1422,13 +1430,22 @@ function renderDetail() {
   };
   const basBox = h("div", { class: "choices" });
   const basActuelles = () => (x.photos || []).filter(q => q.id !== draft.photo1 && (Array.isArray(draft.photos_bas) ? draft.photos_bas.includes(q.id) : true)).map(q => q.id);
+  const sizer = id => {
+    const cur = () => +(draft.tailles || {})[id] || 100;
+    const lab = h("span", { class: "muted", style: "min-width:48px;text-align:right" }, cur() + " %");
+    const rg = h("input", { type: "range", min: 40, max: 180, step: 10, value: cur(), style: "flex:1;min-width:120px", oninput: () => { draft.tailles = { ...(draft.tailles || {}), [id]: +rg.value }; lab.textContent = rg.value + " %"; refresh(); } });
+    return h("div", { style: "display:flex;align-items:center;gap:8px" }, h("span", { class: "muted" }, "Taille"), rg, lab);
+  };
   const paintBas = () => basBox.replaceChildren(...(x.photos || []).filter(p => p.id !== draft.photo1).map(p => {
     const on = basActuelles().includes(p.id);
     const cb = h("input", { type: "checkbox", checked: on, onchange: () => { const cur = basActuelles(); draft.photos_bas = cb.checked ? [...new Set([...cur, p.id])] : cur.filter(i => i !== p.id); paintBas(); refresh(); } });
-    return h("label", { class: "chip" + (on ? " on" : "") }, cb, `${CAT_LABEL[p.cat] || p.cat}${p.legende ? " — " + p.legende : ""}`);
+    return h("div", { style: "display:grid;gap:6px;flex:1 1 280px" }, h("label", { class: "chip" + (on ? " on" : "") }, cb, `${CAT_LABEL[p.cat] || p.cat}${p.legende ? " — " + p.legende : ""}`), on ? sizer(p.id) : null);
   }));
   paintBas();
-  const photoSel = (k, l) => h("div", null, h("label", { class: "f" }, l), h("select", { onchange: e => { draft[k] = e.target.value; if (k === "photo1") paintBas(); refresh(); } },
+  const mainSize = h("div");
+  const paintMain = () => mainSize.replaceChildren(draft.photo1 ? sizer(draft.photo1) : "");
+  paintMain();
+  const photoSel = (k, l) => h("div", null, h("label", { class: "f" }, l), h("select", { onchange: e => { draft[k] = e.target.value; if (k === "photo1") { paintBas(); paintMain(); } refresh(); } },
     h("option", { value: "" }, "— Aucune —"), (x.photos || []).map(p => h("option", { value: p.id, selected: draft[k] === p.id ? "selected" : null }, `${CAT_LABEL[p.cat] || p.cat}${p.legende ? " — " + p.legende : ""}`))));
   const bioBox = fld("bio", "Biographie", true, "long");
   bioBox.querySelector("textarea").style.minHeight = "260px";
@@ -1456,7 +1473,7 @@ function renderDetail() {
     vide ? null : h("button", { class: "btn ghost small", title: "Copie la fiche avec une consigne de rédaction, à coller dans Claude, ChatGPT…", onclick: () => copierPourIA(x) }, "✨ Copier pour une IA"),
     vide ? null : h("p", { class: "muted", style: "margin:0 0 6px" }, "Pour un texte plus fluide : copiez la fiche, collez-la dans un assistant (Claude, ChatGPT…), puis recollez sa biographie dans le champ ci-dessus et relisez-la."),
     fld("citation", "Citation ou devise", true), fld("message", "Message aux élèves", true),
-    photoSel("photo1", "Photo principale (en haut)"),
+    photoSel("photo1", "Photo principale (en haut)"), mainSize,
     (x.photos || []).length > 1 ? h("div", null, h("label", { class: "f" }, "Photos du bas du portrait", h("span", { class: "hint" }, "Toutes les autres photos, à la suite du texte. Décochez celles que vous ne voulez pas afficher.")),
       basBox) : null,
     h("div", null, h("label", { class: "f" }, "Format d'impression"), h("select", { onchange: e => { draft.format = e.target.value; refresh(); } },
