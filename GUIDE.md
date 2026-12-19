@@ -66,3 +66,7 @@ L'espace comité est enregistré **dans le navigateur de l'ordinateur**. Vider l
 ## Télécharger un portrait
 
 Dans l'onglet « Rédaction » d'un honoré : **Portrait Word (.docx)** télécharge un document Word entièrement modifiable (texte, photos, bandeaux) qui reprend la mise en page de l'affiche. Word reflue le texte : la coupure des pages peut différer légèrement du PDF ; **PDF / Imprimer** ouvre l'impression, où il faut choisir « Enregistrer au format PDF ». Dans les deux cas le fichier se nomme `portrait-Nom-prenom` (ex. `portrait-Ndiaye-Aminata.docx`).
+
+## Mettre des passages en gras
+
+Dans la biographie, un passage entouré de deux astérisques, par exemple `**Prix national de l'enseignement 2015**`, est imprimé en gras (affiche, PDF et Word). Sélectionnez le texte puis cliquez sur « G Mettre en gras la sélection ». Le brouillon automatique met déjà en gras le nom, les distinctions et le maître marquant ; la consigne « Copier pour une IA » demande aussi à l'assistant de marquer les passages importants.

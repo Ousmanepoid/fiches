@@ -832,10 +832,12 @@ function brouillonBio(r) {
   const lc = s => /^[A-ZÀ-ÖØ-Þ][a-zà-öø-ÿ]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s;
   const cite = (s, amorce) => { s = un(s); if (!s) return ""; return fp(s) ? `${amorce} : « ${phrase(s)} »` : `${amorce} : ${phrase(s)}`; };
   const join = a => a.filter(Boolean).join(" ");
+  // un maître marquant cité en quelques mots (un nom) est mis en gras
+  const gras = s => { s = un(s); return s && s.split(/\s+/).length <= 4 ? `**${s.replace(/[.\s]+$/, "")}**` : s; };
   const P = [];
 
   // 1. Présentation et années à l'école
-  let p1 = nom + (txt(r.naissance) ? ` (${txt(r.naissance)})` : "") + " a fréquenté notre école";
+  let p1 = "**" + nom + "**" + (txt(r.naissance) ? ` (${txt(r.naissance)})` : "") + " a fréquenté notre école";
   if (txt(r.annee_entree) && txt(r.annee_sortie)) p1 += ` de ${txt(r.annee_entree)} à ${txt(r.annee_sortie)}`;
   else if (txt(r.annee_sortie)) p1 += ` jusqu'en ${txt(r.annee_sortie)}`;
   const ORDRE = ["CI", "CP", "CE1", "CE2", "CM1", "CM2"];
@@ -848,7 +850,7 @@ function brouillonBio(r) {
 
   // 2. Souvenirs de l'école
   const so = join([cite(r.souvenir, `${Il} garde en mémoire`), cite(r.anecdote, "Une anecdote de cette époque"),
-    cite(r.maitre_marquant, "Parmi ses maîtres"), cite(r.appris, "Ce que l'école lui a appris")]);
+    cite(gras(r.maitre_marquant), "Parmi ses maîtres"), cite(r.appris, "Ce que l'école lui a appris")]);
   if (so) P.push(so);
 
   // 3. Études
@@ -860,7 +862,7 @@ function brouillonBio(r) {
   let p4 = "";
   if (ca.length) p4 += `Sur le plan professionnel, ${il} a notamment exercé : ` + ca.map(e => [txt(e.poste), txt(e.organisation) && "— " + txt(e.organisation), txt(e.periode) && `(${txt(e.periode)})`].filter(Boolean).join(" ")).join(" ; ") + ".";
   else if (txt(r.profession)) p4 += `${Il} est aujourd'hui ${lc(txt(r.profession))}.`;
-  p4 = join([p4, cite(r.realisations, "Parmi ses fiertés"), txt(r.distinctions) ? `Distinctions : ${phrase(un(r.distinctions))}` : "", cite(r.moment_decisif, "Un moment décisif de son parcours")]);
+  p4 = join([p4, cite(r.realisations, "Parmi ses fiertés"), txt(r.distinctions) ? `Distinctions : **${un(r.distinctions).replace(/[.\s]+$/, "")}**.` : "", cite(r.moment_decisif, "Un moment décisif de son parcours")]);
   if (p4) P.push(p4);
 
   // 5. Engagement et valeurs
@@ -892,6 +894,7 @@ function promptIA(x) {
     "- Structure en pyramide : un premier paragraphe d'accroche qui dit qui est la personne et ce qui la rend remarquable ; puis le parcours (école, études, carrière) dans un ordre logique ; puis l'engagement, les valeurs et une phrase de conclusion qui ouvre ou qui marque.",
     "- Appuie-toi sur les faits précis de la fiche (dates, lieux, fonctions, réalisations) et sur une ou deux anecdotes ou citations courtes entre guillemets pour donner de l'humanité, comme le ferait un reporter.",
     `- ${f ? "Accorde tout au féminin (la personne est une femme)." : "Accorde tout au masculin (la personne est un homme)."}`,
+    "- Mets en gras, avec des doubles astérisques (**comme ceci**), les passages qui doivent accrocher l'œil du lecteur : prix, distinctions, décorations, fonctions marquantes, noms de personnes importantes (maître marquant, personnalité citée). De 4 à 8 passages courts au total, pas davantage.",
     "- 3 à 4 paragraphes courts, environ 200 mots au total. Aucun titre, aucune liste.",
     "- N'utilise QUE les informations de la fiche. N'invente aucun fait, aucune date, aucun nom. Si une information manque, n'en parle pas.",
     "- Transforme les réponses écrites à la première personne en récit à la troisième personne ; tu peux garder une courte citation entre guillemets pour une anecdote ou un message.",
@@ -949,7 +952,7 @@ function buildPoster(hon) {
         P.accroche ? h("div", { class: "p-accroche" }, P.accroche) : null,
         P.citation ? h("div", { class: "p-quote" }, P.citation) : null)),
     h("div", { class: "p-body" },
-      h("div", { class: "p-bio" }, h("h4", null, "Son parcours"), bioParas.map(t => h("p", null, t))),
+      h("div", { class: "p-bio" }, h("h4", null, "Son parcours"), bioParas.map(t => h("p", null, ...richNodes(t)))),
       P.message ? h("div", { class: "p-msg p-extra" }, h("h5", null, "Son message aux élèves"), h("div", null, P.message)) : null,
       bas.length ? h("div", { class: "p-gallery p-extra" }, bas.map(p => h("figure", null, h("img", { src: p.data, alt: "" }), p.legende ? h("figcaption", null, p.legende) : null))) : null),
     h("div", { class: "p-foot" }, h("span", null, CONFIG.EVENEMENT), h("span", null, "Exposition des archives")));
@@ -965,18 +968,28 @@ function fitPoster(el) {
   return fs;
 }
 // Remplit la zone de texte avec autant de mots que possible ; renvoie les paragraphes restants.
+/* Mise en valeur : **texte** s'affiche en gras dans le portrait (affiche, PDF et Word). */
+const richNodes = t => String(t).split("**").map((seg, i) => i % 2 ? h("b", null, seg) : seg).filter(n => n !== "");
+const setRich = (el, t) => el.replaceChildren(...richNodes(t));
+const richParts = t => String(t).split("**").map((seg, i) => ({ t: seg, b: !!(i % 2) })).filter(x => x.t);
+// Coupe une liste de mots en deux sans laisser un passage en gras ouvert sur une des deux moitiés
+function cutWords(words, n) {
+  let head = words.slice(0, n).join(" "), tail = words.slice(n).join(" ");
+  if ((head.split("**").length - 1) % 2) { head += "**"; tail = "**" + tail; }
+  return [head, tail];
+}
 function fillBio(bio, paras) {
   const over = () => bio.scrollHeight > bio.clientHeight + 1;
   const rest = [...paras];
   let placed = 0;
   while (rest.length) {
     const words = rest[0].split(/\s+/);
-    const p = h("p", null, rest[0]); bio.append(p);
+    const p = h("p"); setRich(p, rest[0]); bio.append(p);
     if (!over()) { rest.shift(); placed++; continue; }
     let lo = 0, hi = words.length - 1;
-    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); p.textContent = words.slice(0, mid).join(" "); if (over()) hi = mid - 1; else lo = mid; }
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); setRich(p, cutWords(words, mid)[0]); if (over()) hi = mid - 1; else lo = mid; }
     if (lo === 0 && !placed) lo = Math.min(words.length, 8); // garde-fou : une page ne reste jamais vide
-    if (lo === 0) p.remove(); else { p.textContent = words.slice(0, lo).join(" "); rest[0] = words.slice(lo).join(" "); }
+    if (lo === 0) p.remove(); else { const [hd, tl] = cutWords(words, lo); setRich(p, hd); rest[0] = tl; }
     break;
   }
   return rest;
@@ -1114,7 +1127,7 @@ async function buildPortraitDocx(hon) {
 
   // --- biographie
   body += Pa(R("Son parcours", { sans: true, b: true, caps: true, u: 4.2, c: VERT, sp: 36 }), { keep: true, l: 18, r: 18, before: 4, after: 3, line: 1, bdr: bd("bottom", OR, 0.5) });
-  for (const t of txt(P.bio).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)) body += Pa(R(t, { u: 5.6 * fs }), { l: 18, r: 18, jc: "both", line: 1.5, after: 5.6 * fs * 0.7 });
+  for (const t of txt(P.bio).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)) body += Pa(richParts(t).map(x => R(x.t, { u: 5.6 * fs, b: x.b })).join(""), { l: 18, r: 18, jc: "both", line: 1.5, after: 5.6 * fs * 0.7 });
 
   // --- message aux élèves
   if (txt(P.message)) body += gap(8) + table([261], [{ cells: cell(261, Pa(R("Son message aux élèves", { sans: true, b: true, caps: true, u: 4, c: OR2, sp: 32 }), { after: 3, keep: true, line: 1 })
@@ -1430,6 +1443,15 @@ function renderDetail() {
     fld("titre", "Nom affiché"), h("div", { class: "grid2" }, fld("sous_titre", "Sous-titre (profession, titre)"), fld("promo", "Années à l'école")),
     fld("accroche", "Accroche (trois mots, phrase courte)"),
     bioBox,
+    h("button", { class: "btn ghost small", title: "Sélectionnez un mot ou un passage dans la biographie, puis cliquez (re-cliquez pour l'enlever)", onclick: () => {
+      const ta = bioBox.querySelector("textarea"), v = ta.value; let i = ta.selectionStart, j = ta.selectionEnd;
+      if (i === j) return toast("Sélectionnez d'abord le passage à mettre en gras");
+      const m = v.slice(i, j).match(/^(\s*)([\s\S]*?)(\s*)$/); i += m[1].length; j -= m[3].length;
+      const deja = v.slice(i - 2, i) === "**" && v.slice(j, j + 2) === "**";
+      ta.value = deja ? v.slice(0, i - 2) + v.slice(i, j) + v.slice(j + 2) : v.slice(0, i) + "**" + v.slice(i, j) + "**" + v.slice(j);
+      ta.dispatchEvent(new Event("input")); ta.focus();
+    } }, h("b", null, "G"), " Mettre en gras la sélection"),
+    h("p", { class: "muted", style: "margin:0 0 6px" }, "Les passages entre ** ** (ex. **Prix national 2015**) sont imprimés en gras : prix, distinctions, noms de personnes importantes…"),
     h("button", { class: "btn ghost small", onclick: async () => { if (txt(draft.bio) && !(await askConfirm("Remplacer la biographie par un nouveau brouillon généré à partir de la fiche ?", "Remplacer"))) return; draft.bio = brouillonBio(r); bioBox.querySelector("textarea").value = draft.bio; refresh(); } }, "↻ Générer un brouillon depuis la fiche"),
     vide ? null : h("button", { class: "btn ghost small", title: "Copie la fiche avec une consigne de rédaction, à coller dans Claude, ChatGPT…", onclick: () => copierPourIA(x) }, "✨ Copier pour une IA"),
     vide ? null : h("p", { class: "muted", style: "margin:0 0 6px" }, "Pour un texte plus fluide : copiez la fiche, collez-la dans un assistant (Claude, ChatGPT…), puis recollez sa biographie dans le champ ci-dessus et relisez-la."),
