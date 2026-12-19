@@ -1209,6 +1209,7 @@ function envoiValidation(x, draft) {
   const nomAff = txt(draft.titre) || x.nom;
   const msg = `Bonjour ${x.nom}, voici votre portrait préparé pour l'exposition des archives du cinquantenaire de ${CONFIG.ECOLE_DE}.`
     + `\nMerci de le relire attentivement (noms, dates, titres, photos). Répondez-nous « Validé » si tout est bon, ou indiquez-nous les corrections à apporter.`
+    + `\nSi vous souhaitez faire beaucoup de changements, nous pouvons vous fournir une version Word : vous la modifiez directement et nous la renvoyez, dans la version qui vous convient le mieux.`
     + (CONTACT.nom ? `\nContact : ${contactLine()}` : "") + "\nMerci !";
   const fichier = () => buildPortraitDocx({ ...x, portrait: draft });
   const marquer = async () => { await saveRec(x, { portrait: { ...draft }, maj_recue: false, statut: x.statut === "valide" || x.statut === "imprime" ? x.statut : "a_relire" }, true); };
