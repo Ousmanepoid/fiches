@@ -1202,6 +1202,36 @@ function waInvite(x) {
   return `https://wa.me/${waNumber(x.telephone)}?text=${encodeURIComponent(msg)}`;
 }
 
+/* Envoi du portrait fini à l'honoré(e) pour validation (WhatsApp, e-mail ou partage du fichier Word) */
+function envoiValidation(x, draft) {
+  const r = x.reponses || {};
+  const tel = waNumber(valeur(x.telephone) || r.telephone || ""), mail = txt(r.email);
+  const nomAff = txt(draft.titre) || x.nom;
+  const msg = `Bonjour ${x.nom}, voici votre portrait préparé pour l'exposition des archives du cinquantenaire de ${CONFIG.ECOLE_DE}.`
+    + `\nMerci de le relire attentivement (noms, dates, titres, photos). Répondez-nous « Validé » si tout est bon, ou indiquez-nous les corrections à apporter.`
+    + (CONTACT.nom ? `\nContact : ${contactLine()}` : "") + "\nMerci !";
+  const fichier = () => buildPortraitDocx({ ...x, portrait: draft });
+  const marquer = async () => { await saveRec(x, { portrait: { ...draft }, maj_recue: false, statut: x.statut === "valide" || x.statut === "imprime" ? x.statut : "a_relire" }, true); };
+  const dlg = h("dialog", null, h("div", { class: "card" }, h("h2", null, "Envoyer pour validation"),
+    h("p", { class: "muted" }, `Envoyez le portrait de ${nomAff} à l'honoré(e) pour qu'il ou elle le relise. Le statut passe à « En relecture » ; une fois sa réponse reçue, passez-le à « Validé » dans la fiche.`),
+    h("label", { class: "f" }, "Message"), h("textarea", { id: "ev-msg", class: "long", style: "min-height:150px" }, msg),
+    h("div", { class: "notice", style: "margin-top:8px" }, "Joignez le portrait au message : téléchargez le fichier (Word ou PDF) puis ajoutez-le dans la discussion. Sur iPhone, « Partager le fichier » l'envoie directement."),
+    h("div", { class: "nav", style: "flex-wrap:wrap" },
+      h("button", { class: "btn sec", onclick: () => dlg.close() }, "Fermer"),
+      h("button", { class: "btn or", onclick: async () => { try { download(await fichier(), portraitBase(x) + ".docx"); await marquer(); toast("Portrait Word téléchargé"); } catch (e) { toast(e.message); } } }, "Télécharger le Word"),
+      h("button", { class: "btn or", onclick: async () => { await marquer(); printPosters([{ ...x, portrait: draft }], portraitBase(x)); } }, "Télécharger le PDF"),
+      navigator.canShare ? h("button", { class: "btn or", onclick: async () => {
+        try {
+          const f = new File([await fichier()], portraitBase(x) + ".docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+          if (!navigator.canShare({ files: [f] })) return toast("Partage de fichier impossible sur cet appareil : téléchargez le fichier puis joignez-le");
+          await navigator.share({ files: [f], title: "Portrait " + nomAff, text: $("#ev-msg").value }); await marquer();
+        } catch (e) { if (e.name !== "AbortError") toast(e.message); } } }, "Partager le fichier") : null,
+      h("button", { class: "btn", onclick: async () => { await marquer(); window.open(`https://wa.me/${tel}?text=${encodeURIComponent($("#ev-msg").value)}`, "_blank"); } }, "WhatsApp"),
+      mail ? h("button", { class: "btn", onclick: async () => { await marquer(); location.href = `mailto:${mail}?subject=${encodeURIComponent("Votre portrait pour l'exposition : à valider")}&body=${encodeURIComponent($("#ev-msg").value)}`; } }, "E-mail") : null)));
+  dlg.addEventListener("close", () => { dlg.remove(); if (A.current === x) renderDetail(); });
+  document.body.append(dlg); dlg.showModal();
+}
+
 function adminHeader() {
   return h("div", { class: "top" }, h("div", { class: "wrap wide" },
     h("div", { class: "badge50" }, h("div", null, "50", h("small", null, "ANS"))),
@@ -1484,6 +1514,7 @@ function renderDetail() {
     h("div", { class: "nav", style: "flex-wrap:wrap" },
       h("button", { class: "btn", onclick: async () => { await saveRec(x, { portrait: { ...draft }, maj_recue: false, statut: ["a_envoyer", "envoye", "recu"].includes(x.statut) ? "redige" : x.statut }); renderDetail(); } }, "Enregistrer le portrait"),
       h("button", { class: "btn or", title: "Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF » : le fichier se nomme " + portraitBase(x) + ".pdf", onclick: () => { if (IN_FRAME) toast("Ouvrez la page directement dans votre navigateur pour enregistrer le PDF"); printPosters([{ ...x, portrait: draft }], portraitBase(x)); } }, "PDF / Imprimer"),
+      h("button", { class: "btn", onclick: async () => { await saveRec(x, { portrait: { ...draft } }, true); envoiValidation(x, draft); } }, "Envoyer pour validation"),
       h("button", { class: "btn or", onclick: async () => { try { download(await buildPortraitDocx({ ...x, portrait: draft }), portraitBase(x) + ".docx"); } catch (e) { toast(e.message); } } }, "Portrait Word (.docx)"),
       vide ? null : h("button", { class: "btn sec", onclick: async () => {
         try { download(await buildDocx(r, x.photos || [], { format: FORMAT, version: 2, fiche_id: x.fiche_id || x.id, invite: x.id, nom_invite: x.nom, ecole: CONFIG.ECOLE, envoye_le: x.recu_le || null }), `fiche-portrait-${slug(x.nom)}.docx`); }

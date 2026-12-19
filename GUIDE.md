@@ -74,3 +74,7 @@ Dans la biographie, un passage entouré de deux astérisques, par exemple `**Pri
 ## Taille des photos
 
 Dans l'onglet « Rédaction », un curseur « Taille » (de 40 % à 180 %) règle la photo principale et chacune des photos du bas. L'aperçu, le PDF et le Word suivent. La légende s'affiche toujours sous sa photo, centrée.
+
+## Envoyer le portrait pour validation
+
+Quand le portrait est fini, cliquez sur « Envoyer pour validation » (onglet « Rédaction »). Le message est préparé : modifiez-le si besoin, téléchargez le Word ou le PDF, puis envoyez-le par WhatsApp (le numéro de l'honoré est déjà renseigné) ou par e-mail s'il en a donné un. Sur iPhone, « Partager le fichier » joint directement le Word. Le statut passe à « En relecture » : quand l'honoré répond, passez-le à « Validé » dans la liste déroulante du statut.
