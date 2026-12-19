@@ -144,6 +144,8 @@ dialog .card{margin:0;border:0}
 .p-gallery{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(6*var(--u))}
 .p-gallery figure{--k:1;margin:0;flex:none;width:calc(80*var(--u)*var(--k));max-width:100%}
 .p-gallery img{width:100%;height:calc(52*var(--u)*var(--k));object-fit:cover;display:block;border:calc(1*var(--u)) solid #fff;box-shadow:0 0 0 calc(.4*var(--u)) var(--ligne)}
+.p-gallery figcaption b{display:block;font-family:system-ui,Arial,sans-serif;font-style:normal;font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:.85em;color:var(--vert)}
+.p-gallery figcaption span{display:block}
 .p-gallery figcaption{font-size:calc(4.2*var(--u));color:var(--gris);font-style:italic;text-align:center;margin-top:calc(2*var(--u))}
 .p-foot{background:var(--vert);color:var(--or2);font-family:system-ui,Arial,sans-serif;font-size:calc(4.2*var(--u));letter-spacing:.14em;text-transform:uppercase;
   padding:calc(5*var(--u)) calc(18*var(--u));display:flex;justify-content:space-between;border-top:calc(1.2*var(--u)) solid var(--or)}
@@ -338,13 +340,14 @@ const STEPS = [
   { id: "envoi", titre: "Vérifier et envoyer", intro: "Relisez vos réponses, puis envoyez votre fiche au comité." }
 ];
 const PHOTO_CATS = [
-  { k: "portrait", l: "Photo portrait récente", hint: "Visage bien éclairé, fond simple : ce sera la photo principale du portrait.", max: 1 },
-  { k: "enfance", l: "Photo de vous enfant ou à l'époque de l'école", max: 2 },
-  { k: "classe", l: "Photo de classe ou avec des camarades", hint: "Indiquez l'année et les noms dans la légende.", max: 3 },
-  { k: "activite", l: "Photo dans votre activité ou lors d'un moment marquant", max: 2 },
-  { k: "document", l: "Document d'époque", hint: "Bulletin, cahier, diplôme, carte d'élève, prix…", max: 3 }
+  { k: "portrait", l: "Photo portrait récente", hint: "Visage bien éclairé, fond simple : ce sera la photo principale du portrait.", max: 1, court: "Portrait" },
+  { k: "enfance", l: "Photo de vous enfant ou à l'époque de l'école", max: 2, court: "Souvenir d'enfance" },
+  { k: "classe", l: "Photo de classe ou avec des camarades", hint: "Indiquez l'année et les noms dans la légende.", max: 3, court: "Photo de classe" },
+  { k: "activite", l: "Photo dans votre activité ou lors d'un moment marquant", max: 2, court: "Moment marquant" },
+  { k: "document", l: "Document d'époque", hint: "Bulletin, cahier, diplôme, carte d'élève, prix…", max: 3, court: "Document d'époque" }
 ];
 const CAT_LABEL = Object.fromEntries(PHOTO_CATS.map(c => [c.k, c.l]));
+const CAT_COURT = Object.fromEntries(PHOTO_CATS.map(c => [c.k, c.court || c.l]));
 
 const isFilledObj = o => o && Object.values(o).some(x => txt(x));
 function isFilled(v) {
@@ -956,7 +959,7 @@ function buildPoster(hon) {
     h("div", { class: "p-body" },
       h("div", { class: "p-bio" }, h("h4", null, "Son parcours"), bioParas.map(t => h("p", null, ...richNodes(t)))),
       P.message ? h("div", { class: "p-msg p-extra" }, h("h5", null, "Son message aux élèves"), h("div", null, P.message)) : null,
-      bas.length ? h("div", { class: "p-gallery p-extra" }, bas.map(p => h("figure", { style: `--k:${tailleOf(P, p.id)}` }, h("img", { src: p.data, alt: "" }), p.legende ? h("figcaption", null, p.legende) : null))) : null),
+      bas.length ? h("div", { class: "p-gallery p-extra" }, bas.map(p => h("figure", { style: `--k:${tailleOf(P, p.id)}` }, h("img", { src: p.data, alt: "" }), h("figcaption", null, h("b", null, CAT_COURT[p.cat] || ""), p.legende ? h("span", null, p.legende) : null)))) : null),
     h("div", { class: "p-foot" }, h("span", null, CONFIG.EVENEMENT), h("span", null, "Exposition des archives")));
 }
 const posterOver = el => [...el.querySelectorAll(".p-bio,.p-body")].some(x => x.scrollHeight > x.clientHeight + 1);
@@ -1146,7 +1149,7 @@ async function buildPortraitDocx(hon) {
     const ws = row.map(p => 80 * tailleOf(P, p.id) + 7);
     let cells = "";
     for (const [i, p] of row.entries()) { const k = tailleOf(P, p.id);
-      cells += cell(ws[i], Pa(await pic(p, 80 * k, 52 * k, { u: 1, c: "FFFFFF" }), { jc: "center", line: 1 }) + (txt(p.legende) ? Pa(R(p.legende, { i: true, u: 4.2, c: GRIS }), { jc: "center", before: 2, line: 1.1 }) : Pa("", { exact: 1 })), { mar: [0, 3, 0, 3] }); }
+      cells += cell(ws[i], Pa(await pic(p, 80 * k, 52 * k, { u: 1, c: "FFFFFF" }), { jc: "center", line: 1 }) + Pa(R(CAT_COURT[p.cat] || "", { sans: true, b: true, caps: true, u: 3.6, c: VERT, sp: 24 }), { jc: "center", before: 2, line: 1.1 }) + (txt(p.legende) ? Pa(R(p.legende, { i: true, u: 4.2, c: GRIS }), { jc: "center", line: 1.1 }) : ""), { mar: [0, 3, 0, 3] }); }
     body += gap(8) + table(ws, [{ cells }], { jc: "center" });
   }
   body += gap(2);
