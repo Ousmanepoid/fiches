@@ -65,4 +65,4 @@ L'espace comité est enregistré **dans le navigateur de l'ordinateur**. Vider l
 
 ## Télécharger un portrait
 
-Dans l'onglet « Rédaction » d'un honoré : **Portrait Word (.docx)** télécharge le portrait modifiable ; **PDF / Imprimer** ouvre l'impression, où il faut choisir « Enregistrer au format PDF ». Dans les deux cas le fichier se nomme `portrait-Nom-prenom` (ex. `portrait-Ndiaye-Aminata.docx`).
+Dans l'onglet « Rédaction » d'un honoré : **Portrait Word (.docx)** télécharge le portrait avec exactement la même mise en page que l'impression (chaque page est placée en pleine page dans le document ; le texte n'y est donc pas modifiable, on corrige dans l'espace comité puis on re-télécharge) ; **PDF / Imprimer** ouvre l'impression, où il faut choisir « Enregistrer au format PDF ». Dans les deux cas le fichier se nomme `portrait-Nom-prenom` (ex. `portrait-Ndiaye-Aminata.docx`).
