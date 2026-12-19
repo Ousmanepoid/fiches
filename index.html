@@ -778,22 +778,26 @@ async function buildDocx(rep, photos, meta) {
   }
   if (txt(rep.signature_nom)) body += wP(wRun(`Fait${txt(rep.lieu) ? " à " + rep.lieu : ""}, le ${fmtDate(rep.date_signature || new Date())}. Signé : ${rep.signature_nom}`, { i: true, sz: 20 }), { before: 240 });
 
+  const payload = { ...meta, reponses: rep, photos: photos.map(p => ({ id: p.id, cat: p.cat, legende: p.legende || "", media: mediaOf[p.id] })) };
+  zf("portrait/fiche.json", JSON.stringify(payload));
+  return wrapDocx(zip, body, rels, "Fiche portrait " + nom, nom);
+}
+/* Assemble les fichiers communs d'un .docx (types, styles, relations, propriétés) autour du corps du document */
+function wrapDocx(zip, body, rels, title, author) {
+  const zf = (n, d) => zip.file(n, d, { createFolders: false });
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
-  const payload = { ...meta, reponses: rep, photos: photos.map(p => ({ id: p.id, cat: p.cat, legende: p.legende || "", media: mediaOf[p.id] })) };
-
   zf("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="json" ContentType="application/json"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`);
   zf("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`);
   zf("docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xe("Fiche portrait " + nom)}</dc:title><dc:creator>${xe(nom)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>`);
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xe(title)}</dc:title><dc:creator>${xe(author)}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>`);
   zf("word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${rels.join("")}</Relationships>`);
   zf("word/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`);
   zf("word/document.xml", doc);
-  zf("portrait/fiche.json", JSON.stringify(payload));
   return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", compression: "DEFLATE" });
 }
 /* Lecture d'une fiche .docx créée par l'outil */
@@ -1022,7 +1026,43 @@ async function mountPreview(box, hon) {
   const sticky = box.closest(".sticky"); if (sticky) sticky.style.position = pages.length > 1 ? "static" : "";
   return poster;
 }
-async function printPosters(hons) {
+/* Nom des fichiers du portrait : portrait-Nom-prenom (.docx / .pdf) */
+function portraitBase(hon) {
+  const r = hon.reponses || {};
+  const nom = txt(r.nom), pre = txt(r.prenoms).split(/[\s,]+/)[0];
+  return "portrait-" + (nom ? slug([nom, pre].filter(Boolean).join(" ")) : slug(hon.nom));
+}
+async function buildPortraitDocx(hon) {
+  const JSZip = await loadJSZip();
+  const zip = new JSZip(), P = mergedPortrait(hon), W = 9638;
+  const rels = []; let nImg = 0;
+  const addImg = async (p, maxCm, maxH) => {
+    nImg++; const rid = "rIdImg" + nImg, file = `photo${nImg}.jpeg`;
+    zip.file("word/media/" + file, b64(p.data), { base64: true, createFolders: false });
+    rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${file}"/>`);
+    const [w, h] = await imgSize(p.data);
+    return wImage(rid, nImg, w, h, maxCm, maxH);
+  };
+  const photos = hon.photos || [], p1 = photos.find(p => p.id === P.photo1);
+  let body = wP(wRun("NOS ANCIENS À L'HONNEUR", { b: true, color: OR, sz: 18, caps: true }), { after: 0 })
+    + wP(wRun(`${CONFIG.ECOLE} — ${CONFIG.EVENEMENT}`, { color: "555555", sz: 20 }), { border: true, after: 240 });
+  if (p1) body += wP(await addImg(p1, 6, 8), { after: 160 });
+  body += wP(wRun(P.titre, { b: true, sz: 44, color: VERT, font: "Georgia" }), { after: 40 });
+  if (txt(P.sous_titre)) body += wP(wRun(P.sous_titre, { i: true, sz: 24 }), { after: 40 });
+  if (txt(P.promo)) body += wP(wRun(P.promo, { sz: 20, color: "555555" }), { after: 120 });
+  if (txt(P.accroche)) body += wP(wRun(P.accroche, { b: true, sz: 26, color: OR, font: "Georgia" }), { after: 120 });
+  if (txt(P.citation)) body += wP(wRun("« " + P.citation.replace(/^[«"\s]+|[»"\s]+$/g, "") + " »", { i: true, sz: 22, color: "555555" }), { after: 200 });
+  body += wP(wRun("Son parcours", { b: true, sz: 28, color: VERT, font: "Georgia" }), { keep: true, before: 200, after: 120, border: true });
+  for (const t of txt(P.bio).split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)) body += wP(wRun(t, { sz: 22 }), { align: "both", after: 140 });
+  if (txt(P.message)) body += wP(wRun("Son message aux élèves", { b: true, sz: 24, color: VERT, font: "Georgia" }), { keep: true, before: 200, after: 80 }) + wText(P.message, { i: true, sz: 22 }, { after: 100 });
+  for (const p of photosBas(hon)) {
+    body += wP(await addImg(p, 12, 9), { keep: true, before: 160, after: 40 });
+    if (txt(p.legende)) body += wP(wRun(p.legende, { i: true, sz: 19, color: "555555" }), { after: 120 });
+  }
+  return wrapDocx(zip, body, rels, "Portrait " + P.titre, P.titre);
+}
+
+async function printPosters(hons, titre) {
   if (!hons.length) return toast("Aucun portrait à imprimer");
   const area = $("#print-area"); area.replaceChildren();
   const formats = new Set();
@@ -1035,6 +1075,9 @@ async function printPosters(hons) {
   area.style.cssText = "";
   if (formats.size > 1) toast("Formats mélangés : imprimez les A3 et les A4 séparément");
   else if (IN_FRAME) toast("Si l'impression ne s'ouvre pas, ouvrez la page directement dans votre navigateur");
+  // le titre de la page devient le nom proposé lors de « Enregistrer au format PDF »
+  const ancien = document.title;
+  if (titre) { document.title = titre; window.addEventListener("afterprint", () => { document.title = ancien; }, { once: true }); }
   setTimeout(() => { try { window.print(); } catch {} }, 50);
 }
 
@@ -1104,7 +1147,7 @@ function renderDashboard() {
       h("button", { class: "btn sec small", onclick: exportBackup, title: "Un seul fichier avec toutes les fiches et les portraits rédigés" }, "Sauvegarder l'espace"),
       h("button", { class: "btn sec small", onclick: () => importer.click() }, "Restaurer une sauvegarde"),
       h("button", { class: "btn sec small", onclick: exportCsv }, "Exporter (CSV)"),
-      h("button", { class: "btn small", onclick: () => printPosters(prets) }, `Imprimer les portraits (${prets.length})`)),
+      h("button", { class: "btn small", onclick: () => printPosters(prets, prets.length === 1 ? portraitBase(prets[0]) : "portraits-50-ans") }, `Imprimer les portraits (${prets.length})`)),
     h("p", { class: "muted", style: "margin:8px 0 0" }, "Les données restent dans ce navigateur, sur cet ordinateur. Sauvegardez l'espace régulièrement, et partagez la sauvegarde pour qu'un autre membre du comité puisse reprendre le travail. Vous pouvez aussi glisser les fiches reçues directement sur cette page."),
     h("div", { style: "overflow-x:auto;margin-top:12px" }, rows.length ? h("table", { class: "list" },
       h("thead", null, h("tr", null, h("th", null, "Honoré(e)"), h("th", { class: "hide-m" }, "Catégorie"), h("th", null, "Statut"), h("th", { class: "hide-m" }, "Mis à jour"), h("th", null, "Actions"))),
@@ -1328,7 +1371,8 @@ function renderDetail() {
       ["A3", "A4"].map(f => h("option", { value: f, selected: draft.format === f ? "selected" : null }, f)))),
     h("div", { class: "nav", style: "flex-wrap:wrap" },
       h("button", { class: "btn", onclick: async () => { await saveRec(x, { portrait: { ...draft }, maj_recue: false, statut: ["a_envoyer", "envoye", "recu"].includes(x.statut) ? "redige" : x.statut }); renderDetail(); } }, "Enregistrer le portrait"),
-      h("button", { class: "btn or", onclick: () => printPosters([{ ...x, portrait: draft }]) }, "Imprimer / PDF"),
+      h("button", { class: "btn or", title: "Dans la fenêtre d'impression, choisissez « Enregistrer au format PDF » : le fichier se nomme " + portraitBase(x) + ".pdf", onclick: () => { if (IN_FRAME) toast("Ouvrez la page directement dans votre navigateur pour enregistrer le PDF"); printPosters([{ ...x, portrait: draft }], portraitBase(x)); } }, "PDF / Imprimer"),
+      h("button", { class: "btn or", onclick: async () => { try { download(await buildPortraitDocx({ ...x, portrait: draft }), portraitBase(x) + ".docx"); } catch (e) { toast(e.message); } } }, "Portrait Word (.docx)"),
       vide ? null : h("button", { class: "btn sec", onclick: async () => {
         try { download(await buildDocx(r, x.photos || [], { format: FORMAT, version: 2, fiche_id: x.fiche_id || x.id, invite: x.id, nom_invite: x.nom, ecole: CONFIG.ECOLE, envoye_le: x.recu_le || null }), `fiche-portrait-${slug(x.nom)}.docx`); }
         catch (e) { toast(e.message); } } }, "Fiche Word")));

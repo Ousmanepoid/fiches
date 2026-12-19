@@ -61,3 +61,8 @@ L'espace comité est enregistré **dans le navigateur de l'ordinateur**. Vider l
 - Cliquez régulièrement sur **« Sauvegarder l'espace »**. Vous obtenez un fichier `portraits-sauvegarde-AAAA-MM-JJ.json` qui contient toutes les fiches et tous les portraits rédigés.
 - Pour qu'un autre membre du comité reprenne le travail, envoyez-lui ce fichier. Il l'importe avec « Restaurer une sauvegarde » ; pour chaque fiche, c'est la version la plus récente qui est gardée.
 - Ces fichiers contiennent des données personnelles (téléphones, photos) : partagez-les uniquement au sein du comité.
+
+
+## Télécharger un portrait
+
+Dans l'onglet « Rédaction » d'un honoré : **Portrait Word (.docx)** télécharge le portrait modifiable ; **PDF / Imprimer** ouvre l'impression, où il faut choisir « Enregistrer au format PDF ». Dans les deux cas le fichier se nomme `portrait-Nom-prenom` (ex. `portrait-Ndiaye-Aminata.docx`).
