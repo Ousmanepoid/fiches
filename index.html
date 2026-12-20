@@ -344,10 +344,14 @@ const PHOTO_CATS = [
   { k: "enfance", l: "Photo de vous enfant ou à l'époque de l'école", max: 2, court: "Souvenir d'enfance" },
   { k: "classe", l: "Photo de classe ou avec des camarades", hint: "Indiquez l'année et les noms dans la légende.", max: 3, court: "Photo de classe" },
   { k: "activite", l: "Photo dans votre activité ou lors d'un moment marquant", max: 2, court: "Moment marquant" },
-  { k: "document", l: "Document d'époque", hint: "Bulletin, cahier, diplôme, carte d'élève, prix…", max: 3, court: "Document d'époque" }
+  { k: "document", l: "Document d'époque", hint: "Bulletin, cahier, diplôme, carte d'élève, prix…", max: 3, court: "Document d'époque" },
+  { k: "autre", l: "Autres photos, avec le titre de votre choix", hint: "Un voyage, une remise de prix, un moment de famille… Donnez un titre à chaque photo : il s'affichera dessous.", max: 6, court: "Autre photo", titre: true }
 ];
 const CAT_LABEL = Object.fromEntries(PHOTO_CATS.map(c => [c.k, c.l]));
 const CAT_COURT = Object.fromEntries(PHOTO_CATS.map(c => [c.k, c.court || c.l]));
+// Titre affiché sous une photo : celui saisi par la personne, sinon celui de la catégorie
+const photoTitre = p => txt(p.titre) || CAT_COURT[p.cat] || "";
+const photoLabel = p => txt(p.titre) || CAT_LABEL[p.cat] || p.cat || "";
 
 const isFilledObj = o => o && Object.values(o).some(x => txt(x));
 function isFilled(v) {
@@ -586,6 +590,7 @@ function renderPhotos() {
       list.length ? h("div", { class: "thumbs" }, list.map(p => h("div", { class: "thumb" },
         h("img", { src: p.data, alt: "" }),
         h("div", { class: "tb" },
+          cat.titre ? h("input", { type: "text", placeholder: "Titre de la photo (ex. Remise du prix, 2015)", maxlength: 60, value: p.titre || "", oninput: e => { p.titre = e.target.value; changed(); } }) : null,
           h("input", { type: "text", placeholder: "Légende : qui, où, quand", value: p.legende || "", oninput: e => { p.legende = e.target.value; changed(); } }),
           h("button", { class: "btn danger small", onclick: () => { F.photos = F.photos.filter(x => x !== p); changed(); paint(); } }, "Retirer"))))) : null);
   }));
@@ -595,7 +600,7 @@ function renderPhotos() {
 async function addPhotos(cat, files, paint) {
   const room = cat.max - F.photos.filter(p => p.cat === cat.k).length;
   for (const f of files.slice(0, room)) {
-    try { F.photos.push({ id: uid(), cat: cat.k, legende: "", data: await compress(f) }); paint(); changed(); }
+    try { F.photos.push({ id: uid(), cat: cat.k, titre: "", legende: "", data: await compress(f) }); paint(); changed(); }
     catch { toast("Cette image n'a pas pu être lue : essayez une autre photo"); }
   }
 }
@@ -613,7 +618,7 @@ function renderRecap() {
       if (c.type === "photos") {
         dl.append(h("dt", null, "Photos"), F.photos.length
           ? h("div", { class: "thumbs" }, F.photos.map(p => h("div", { class: "thumb" }, h("img", { src: p.data, alt: "" }),
-              h("div", { class: "tb muted", style: "font-size:13px" }, (CAT_LABEL[p.cat] || "") + (p.legende ? " — " + p.legende : "")))))
+              h("div", { class: "tb muted", style: "font-size:13px" }, photoLabel(p) + (p.legende ? " — " + p.legende : "")))))
           : h("dd", null, "Aucune"));
         return;
       }
@@ -772,7 +777,7 @@ async function buildDocx(rep, photos, meta) {
       for (const p of photos) {
         const im = p === main ? null : await addImg(p, 12, 10);
         if (im) mediaOf[p.id] = im.media;
-        sec += wP(wRun(CAT_LABEL[p.cat] || "Photo", { b: true, sz: 19, color: VERT }), { keep: true, before: 120, after: 40 });
+        sec += wP(wRun(photoLabel(p) || "Photo", { b: true, sz: 19, color: VERT }), { keep: true, before: 120, after: 40 });
         if (im) sec += wP(im.xml, { keep: true, after: 40 }); else sec += wP(wRun("(photo principale, en tête du document)", { i: true, sz: 18, color: "777777" }), { keep: true });
         sec += wP(wRun(txt(p.legende) || "Sans légende", { i: true, sz: 19, color: "555555" }), { after: 120 });
       }
@@ -781,7 +786,7 @@ async function buildDocx(rep, photos, meta) {
   }
   if (txt(rep.signature_nom)) body += wP(wRun(`Fait${txt(rep.lieu) ? " à " + rep.lieu : ""}, le ${fmtDate(rep.date_signature || new Date())}. Signé : ${rep.signature_nom}`, { i: true, sz: 20 }), { before: 240 });
 
-  const payload = { ...meta, reponses: rep, photos: photos.map(p => ({ id: p.id, cat: p.cat, legende: p.legende || "", media: mediaOf[p.id] })) };
+  const payload = { ...meta, reponses: rep, photos: photos.map(p => ({ id: p.id, cat: p.cat, titre: p.titre || "", legende: p.legende || "", media: mediaOf[p.id] })) };
   zf("portrait/fiche.json", JSON.stringify(payload));
   return wrapDocx(zip, body, rels, "Fiche portrait " + nom, nom);
 }
@@ -959,7 +964,7 @@ function buildPoster(hon) {
     h("div", { class: "p-body" },
       h("div", { class: "p-bio" }, h("h4", null, "Son parcours"), bioParas.map(t => h("p", null, ...richNodes(t)))),
       P.message ? h("div", { class: "p-msg p-extra" }, h("h5", null, "Son message aux élèves"), h("div", null, P.message)) : null,
-      bas.length ? h("div", { class: "p-gallery p-extra" }, bas.map(p => h("figure", { style: `--k:${tailleOf(P, p.id)}` }, h("img", { src: p.data, alt: "" }), h("figcaption", null, h("b", null, CAT_COURT[p.cat] || ""), p.legende ? h("span", null, p.legende) : null)))) : null),
+      bas.length ? h("div", { class: "p-gallery p-extra" }, bas.map(p => h("figure", { style: `--k:${tailleOf(P, p.id)}` }, h("img", { src: p.data, alt: "" }), h("figcaption", null, h("b", null, photoTitre(p)), p.legende ? h("span", null, p.legende) : null)))) : null),
     h("div", { class: "p-foot" }, h("span", null, CONFIG.EVENEMENT), h("span", null, "Exposition des archives")));
 }
 const posterOver = el => [...el.querySelectorAll(".p-bio,.p-body")].some(x => x.scrollHeight > x.clientHeight + 1);
@@ -1149,7 +1154,7 @@ async function buildPortraitDocx(hon) {
     const ws = row.map(p => 80 * tailleOf(P, p.id) + 7);
     let cells = "";
     for (const [i, p] of row.entries()) { const k = tailleOf(P, p.id);
-      cells += cell(ws[i], Pa(await pic(p, 80 * k, 52 * k, { u: 1, c: "FFFFFF" }), { jc: "center", line: 1 }) + Pa(R(CAT_COURT[p.cat] || "", { sans: true, b: true, caps: true, u: 3.6, c: VERT, sp: 24 }), { jc: "center", before: 2, line: 1.1 }) + (txt(p.legende) ? Pa(R(p.legende, { i: true, u: 4.2, c: GRIS }), { jc: "center", line: 1.1 }) : ""), { mar: [0, 3, 0, 3] }); }
+      cells += cell(ws[i], Pa(await pic(p, 80 * k, 52 * k, { u: 1, c: "FFFFFF" }), { jc: "center", line: 1 }) + Pa(R(photoTitre(p), { sans: true, b: true, caps: true, u: 3.6, c: VERT, sp: 24 }), { jc: "center", before: 2, line: 1.1 }) + (txt(p.legende) ? Pa(R(p.legende, { i: true, u: 4.2, c: GRIS }), { jc: "center", line: 1.1 }) : ""), { mar: [0, 3, 0, 3] }); }
     body += gap(8) + table(ws, [{ cells }], { jc: "center" });
   }
   body += gap(2);
@@ -1473,14 +1478,14 @@ function renderDetail() {
   const paintBas = () => basBox.replaceChildren(...(x.photos || []).filter(p => p.id !== draft.photo1).map(p => {
     const on = basActuelles().includes(p.id);
     const cb = h("input", { type: "checkbox", checked: on, onchange: () => { const cur = basActuelles(); draft.photos_bas = cb.checked ? [...new Set([...cur, p.id])] : cur.filter(i => i !== p.id); paintBas(); refresh(); } });
-    return h("div", { style: "display:grid;gap:6px;flex:1 1 280px" }, h("label", { class: "chip" + (on ? " on" : "") }, cb, `${CAT_LABEL[p.cat] || p.cat}${p.legende ? " — " + p.legende : ""}`), on ? sizer(p.id) : null);
+    return h("div", { style: "display:grid;gap:6px;flex:1 1 280px" }, h("label", { class: "chip" + (on ? " on" : "") }, cb, `${photoLabel(p)}${p.legende ? " — " + p.legende : ""}`), on ? sizer(p.id) : null);
   }));
   paintBas();
   const mainSize = h("div");
   const paintMain = () => mainSize.replaceChildren(draft.photo1 ? sizer(draft.photo1) : "");
   paintMain();
   const photoSel = (k, l) => h("div", null, h("label", { class: "f" }, l), h("select", { onchange: e => { draft[k] = e.target.value; if (k === "photo1") { paintBas(); paintMain(); } refresh(); } },
-    h("option", { value: "" }, "— Aucune —"), (x.photos || []).map(p => h("option", { value: p.id, selected: draft[k] === p.id ? "selected" : null }, `${CAT_LABEL[p.cat] || p.cat}${p.legende ? " — " + p.legende : ""}`))));
+    h("option", { value: "" }, "— Aucune —"), (x.photos || []).map(p => h("option", { value: p.id, selected: draft[k] === p.id ? "selected" : null }, `${photoLabel(p)}${p.legende ? " — " + p.legende : ""}`))));
   const bioBox = fld("bio", "Biographie", true, "long");
   bioBox.querySelector("textarea").style.minHeight = "260px";
   const vide = !Object.keys(r).length;
@@ -1556,7 +1561,7 @@ function renderAnswers(x) {
       if (c.type === "note") return;
       if (c.type === "photos") {
         if ((x.photos || []).length) dl.append(h("dt", null, "Photos"), h("dd", null, h("div", { class: "thumbs" }, x.photos.map(p =>
-          h("div", { class: "thumb" }, h("img", { src: p.data, alt: "" }), h("div", { class: "tb muted", style: "font-size:13px" }, (CAT_LABEL[p.cat] || "") + (p.legende ? " — " + p.legende : "")))))));
+          h("div", { class: "thumb" }, h("img", { src: p.data, alt: "" }), h("div", { class: "tb muted", style: "font-size:13px" }, photoLabel(p) + (p.legende ? " — " + p.legende : "")))))));
         return;
       }
       const v = r[c.k]; if (!isFilled(v)) return;
