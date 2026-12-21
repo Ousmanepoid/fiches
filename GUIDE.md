@@ -78,3 +78,7 @@ Dans l'onglet « Rédaction », un curseur « Taille » (de 40 % à 180 %) règl
 ## Envoyer le portrait pour validation
 
 Quand le portrait est fini, cliquez sur « Envoyer pour validation » (onglet « Rédaction »). Le message est préparé : modifiez-le si besoin, téléchargez le Word ou le PDF, puis envoyez-le par WhatsApp (le numéro de l'honoré est déjà renseigné) ou par e-mail s'il en a donné un. Sur iPhone, « Partager le fichier » joint directement le Word. Le statut passe à « En relecture » : quand l'honoré répond, passez-le à « Validé » dans la liste déroulante du statut.
+
+## Modifier la fiche reçue
+
+Dans l'onglet « Fiche remplie », le bouton « ✎ Modifier la fiche » ouvre les mêmes champs que le formulaire de l'honoré : corrigez les réponses, ajoutez, remplacez ou retirez des photos (et leurs titres). Tout est enregistré automatiquement. Cliquez sur « Terminer les modifications » pour revenir à la rédaction : le brouillon du portrait suit les nouvelles réponses, sauf les textes que vous avez déjà rédigés à la main. Attention : réimporter une nouvelle fiche de la même personne remplace les réponses modifiées.

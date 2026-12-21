@@ -495,7 +495,7 @@ const autosave = debounce(async () => {
   try { await store.set(DRAFT_KEY(), { rep: F.rep, photos: F.photos, ficheId: F.ficheId, sentAt: F.sentAt, t: Date.now() }); paintSaved("Enregistré sur cet appareil"); }
   catch { paintSaved("Mémoire du téléphone pleine : retirez une photo"); }
 }, 800);
-function changed() { paintSaved(""); autosave(); }
+function changed() { if (A.onChange) return A.onChange(); paintSaved(""); autosave(); }
 function paintSaved(m) { const el = $("#saved"); if (el) el.textContent = m; }
 
 function renderStep() {
@@ -1181,7 +1181,7 @@ async function printPosters(hons, titre) {
 }
 
 /* ===================== ESPACE COMITÉ (sur l'ordinateur du comité) ===================== */
-const A = { list: [], filtre: "", q: "", current: null, tab: "portrait", refresh: null };
+const A = { list: [], filtre: "", q: "", current: null, tab: "portrait", refresh: null, edit: false, onChange: null, keep: null, finEdit: null };
 const pageUrl = () => CONFIG.LIEN_PUBLIC || (location.protocol.startsWith("http") ? location.origin + location.pathname : "");
 const lien = x => pageUrl() ? `${pageUrl()}?n=${encodeURIComponent(x.nom)}&i=${encodeURIComponent(x.id)}`
   + (CONTACT.nom ? "&cn=" + encodeURIComponent(CONTACT.nom) : "") + (CONTACT.whatsapp ? "&cw=" + encodeURIComponent(CONTACT.whatsapp) : "") + (CONTACT.email ? "&ce=" + encodeURIComponent(CONTACT.email) : "") : "";
@@ -1452,11 +1452,12 @@ function exportCsv() {
   download(new Blob([csv], { type: "text/csv;charset=utf-8" }), "portraits-honores.csv");
 }
 
-function openDetail(id) { A.current = id; A.tab = "portrait"; renderDetail(); }
+function openDetail(id) { A.current = id; A.tab = "portrait"; A.edit = false; A.keep = null; renderDetail(); }
 function renderDetail() {
   const x = A.list.find(r => r.id === A.current); if (!x) return renderDashboard();
   const r = x.reponses || {};
-  const draft = { ...mergedPortrait(x) };
+  const draft = A.keep && A.keep.id === x.id ? A.keep.draft : { ...mergedPortrait(x) };
+  A.keep = null; A.onChange = null;
   const prev = h("div", { class: "preview" });
   const refresh = debounce(() => mountPreview(prev, { ...x, portrait: draft }).then(p => {
     const n = +p.dataset.pages || 1; $("#fitinfo").textContent = n > 1 ? `Le portrait occupe ${n} pages (le texte continue automatiquement).` : "";
@@ -1529,10 +1530,10 @@ function renderDetail() {
   const tabsBox = h("div");
   const paintTabs = () => tabsBox.replaceChildren(
     h("div", { class: "tabs" },
-      h("button", { class: A.tab === "portrait" ? "on" : "", onclick: () => { A.tab = "portrait"; paintTabs(); } }, "Rédaction"),
+      h("button", { class: A.tab === "portrait" ? "on" : "", onclick: () => { A.tab = "portrait"; A.edit && A.finEdit ? A.finEdit() : paintTabs(); } }, "Rédaction"),
       h("button", { class: A.tab === "fiche" ? "on" : "", onclick: () => { A.tab = "fiche"; paintTabs(); } }, "Fiche remplie"),
-      h("button", { class: A.tab === "infos" ? "on" : "", onclick: () => { A.tab = "infos"; paintTabs(); } }, "Infos")),
-    A.tab === "portrait" ? editor : A.tab === "fiche" ? renderAnswers(x) : renderInfos(x));
+      h("button", { class: A.tab === "infos" ? "on" : "", onclick: () => { A.tab = "infos"; A.edit && A.finEdit ? A.finEdit() : paintTabs(); } }, "Infos")),
+    A.tab === "portrait" ? editor : A.tab === "fiche" ? (A.edit ? editAnswers(x, draft) : renderAnswers(x, () => { A.edit = true; paintTabs(); })) : renderInfos(x));
   paintTabs();
 
   $("#app").replaceChildren(adminHeader(), h("div", { class: "wrap wide" },
@@ -1551,10 +1552,38 @@ function renderInfos(x) {
     h("label", { class: "f" }, "Notes du comité"), h("textarea", { value: x.notes || "", onchange: async e => { await saveRec(x, { notes: e.target.value }); } }),
     x.recu_le ? h("p", { class: "muted" }, "Fiche reçue le " + fmtDate(x.recu_le) + ".") : null);
 }
-function renderAnswers(x) {
+/* Modification de la fiche par le comité : mêmes champs que le formulaire de l'honoré, enregistrés automatiquement */
+function editAnswers(x, draft) {
+  x.reponses = x.reponses || {}; x.photos = x.photos || [];
+  const avant = JSON.parse(JSON.stringify(portraitDefaults(x)));
+  F.rep = x.reponses; F.photos = x.photos;
+  const etat = h("span", { class: "muted", id: "edit-state" }, "Les modifications sont enregistrées automatiquement.");
+  const save = debounce(async () => {
+    x.reponses = F.rep; x.photos = F.photos;
+    await saveRec(x, { maj_recue: false }, true);
+    etat.textContent = "Enregistré ✓"; if (A.refresh) A.refresh();
+  }, 500);
+  A.onChange = () => { etat.textContent = "Enregistrement…"; x.reponses = F.rep; x.photos = F.photos; save(); };
+  const fin = async () => {
+    await save.flush(); A.onChange = null; A.edit = false; A.finEdit = null;
+    // le texte généré automatiquement suit les nouvelles réponses ; ce que le comité a rédigé à la main est conservé
+    const apres = portraitDefaults(x);
+    for (const k in apres) if (JSON.stringify(draft[k]) === JSON.stringify(avant[k])) draft[k] = apres[k];
+    A.keep = { id: x.id, draft }; renderDetail();
+  };
+  A.finEdit = fin;
+  const out = h("div", null,
+    h("div", { class: "notice" }, h("b", null, "Modification de la fiche. "), "Corrigez les réponses, ajoutez, remplacez ou retirez des photos. Cliquez sur « Terminer » pour revenir à la rédaction du portrait."),
+    h("div", { class: "nav", style: "margin:8px 0" }, h("button", { class: "btn", onclick: fin }, "✓ Terminer les modifications"), etat));
+  STEPS.slice(0, -1).forEach(st => out.append(h("div", { class: "sec-h" }, h("b", null, st.titre)), h("div", null, (st.champs || []).map(renderField))));
+  out.append(h("div", { class: "nav" }, h("button", { class: "btn", onclick: fin }, "✓ Terminer les modifications")));
+  return out;
+}
+function renderAnswers(x, onEdit) {
   const r = x.reponses || {};
-  if (!Object.keys(r).length) return h("p", { class: "muted" }, "La fiche n'a pas encore été reçue. Importez le fichier envoyé par l'honoré(e) avec « Importer des fiches reçues ».");
-  const out = h("div", { class: "recap" });
+  const editBtn = h("div", { class: "nav", style: "margin:0 0 10px" }, h("button", { class: "btn or", onclick: onEdit }, "✎ Modifier la fiche (réponses et photos)"));
+  if (!Object.keys(r).length) return h("div", null, h("p", { class: "muted" }, "La fiche n'a pas encore été reçue. Importez le fichier envoyé par l'honoré(e) avec « Importer des fiches reçues », ou saisissez-la vous-même."), editBtn);
+  const out = h("div", { class: "recap" }, editBtn);
   STEPS.slice(0, -1).forEach(s => {
     const dl = h("dl");
     (s.champs || []).forEach(c => {
