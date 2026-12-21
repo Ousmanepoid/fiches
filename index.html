@@ -64,7 +64,7 @@ textarea.long{min-height:140px}
 .photos-cat{border:1px solid var(--ligne);border-radius:12px;padding:14px;margin:12px 0;background:#fdfcf9}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
 .thumb{background:#fff;border:1px solid var(--ligne);border-radius:10px;overflow:hidden}
-.thumb img{width:100%;height:130px;object-fit:cover;display:block;background:#eee}
+.thumb img{width:100%;height:130px;object-fit:contain;display:block;background:#eee}
 .thumb .tb{padding:6px;display:grid;gap:6px}
 .thumb input{padding:7px 8px;font-size:14px}
 .recap dt{font-weight:600;margin-top:10px;font-size:14px;color:var(--gris)}
@@ -121,8 +121,9 @@ dialog .card{margin:0;border:0}
 .p-badge b{font-size:calc(15*var(--u))}
 .p-badge span{font-family:system-ui,Arial,sans-serif;font-size:calc(4*var(--u));letter-spacing:.2em;margin-top:calc(1.2*var(--u))}
 .p-hero{--k:1;display:grid;grid-template-columns:calc(108*var(--u)*var(--k)) 1fr;gap:calc(14*var(--u));padding:calc(16*var(--u)) calc(18*var(--u)) calc(10*var(--u))}
-.p-photo{width:calc(108*var(--u)*var(--k));height:calc(136*var(--u)*var(--k));background:#e9e3d4;border:calc(1.6*var(--u)) solid var(--or);box-shadow:calc(3*var(--u)) calc(3*var(--u)) 0 var(--vert);overflow:hidden;display:grid;place-items:center}
-.p-photo img{width:100%;height:100%;object-fit:cover}
+.p-photo{width:fit-content;max-width:calc(108*var(--u)*var(--k));min-width:calc(40*var(--u)*var(--k));min-height:calc(40*var(--u)*var(--k));align-self:start;background:#e9e3d4;border:calc(1.6*var(--u)) solid var(--or);box-shadow:calc(3*var(--u)) calc(3*var(--u)) 0 var(--vert);overflow:hidden;display:grid;place-items:center}
+.p-photo.noimg{width:calc(108*var(--u)*var(--k));height:calc(136*var(--u)*var(--k))}
+.p-photo img{display:block;max-width:100%;max-height:calc(160*var(--u)*var(--k));width:auto;height:auto}
 .p-photo .ini{font-size:calc(40*var(--u));color:var(--vert);opacity:.5}
 .p-id{display:flex;flex-direction:column;justify-content:center}
 .p-name{font-size:calc(19*var(--u));line-height:1.05;color:var(--vert);font-weight:700}
@@ -142,8 +143,8 @@ dialog .card{margin:0;border:0}
 .p-msg h5{margin:0 0 calc(3*var(--u));font-family:system-ui,Arial,sans-serif;text-transform:uppercase;letter-spacing:.16em;color:var(--or2);font-size:calc(4*var(--u))}
 .p-msg div{font-size:calc(5.4*var(--u)*var(--fs));line-height:1.45}
 .p-gallery{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(6*var(--u))}
-.p-gallery figure{--k:1;margin:0;flex:none;width:calc(80*var(--u)*var(--k));max-width:100%}
-.p-gallery img{width:100%;height:calc(52*var(--u)*var(--k));object-fit:cover;display:block;border:calc(1*var(--u)) solid #fff;box-shadow:0 0 0 calc(.4*var(--u)) var(--ligne)}
+.p-gallery figure{--k:1;margin:0;flex:none;width:calc(80*var(--u)*var(--k));max-width:100%;text-align:center}
+.p-gallery img{display:inline-block;max-width:100%;max-height:calc(70*var(--u)*var(--k));width:auto;height:auto;vertical-align:top;border:calc(1*var(--u)) solid #fff;box-shadow:0 0 0 calc(.4*var(--u)) var(--ligne)}
 .p-gallery figcaption b{display:block;font-family:system-ui,Arial,sans-serif;font-style:normal;font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:.85em;color:var(--vert)}
 .p-gallery figcaption span{display:block}
 .p-gallery figcaption{font-size:calc(4.2*var(--u));color:var(--gris);font-style:italic;text-align:center;margin-top:calc(2*var(--u))}
@@ -954,7 +955,7 @@ function buildPoster(hon) {
       h("div", { class: "sp" }),
       h("div", { class: "p-badge" }, h("b", null, "50"), h("span", null, "ANS"))),
     h("div", { class: "p-hero", style: `--k:${p1 ? tailleOf(P, p1.id) : 1}` },
-      h("div", { class: "p-photo" }, p1 ? h("img", { src: p1.data, alt: "" }) : h("div", { class: "ini" }, initials(P.titre))),
+      h("div", { class: "p-photo" + (p1 ? "" : " noimg") }, p1 ? h("img", { src: p1.data, alt: "" }) : h("div", { class: "ini" }, initials(P.titre))),
       h("div", { class: "p-id" },
         h("div", { class: "p-name" }, P.titre),
         P.sous_titre ? h("div", { class: "p-sub" }, P.sous_titre) : null,
@@ -1086,12 +1087,10 @@ async function buildPortraitDocx(hon) {
     rels.push(`<Relationship Id="rIdImg${nImg}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/photo${nImg}.jpeg"/>`); return nImg; };
   const pic = async (p, wu, hu, ln) => {
     const n = await addMedia(p.data), [iw, ih] = await imgSize(p.data);
-    const rt = wu / hu, ri = iw / ih; let l = 0, t = 0;
-    if (ri > rt) l = Math.round((1 - rt / ri) / 2 * 100000); else t = Math.round((1 - ri / rt) / 2 * 100000);
-    const w = emu(wu), hh = emu(hu);
+    const sc = Math.min(wu / iw, hu / ih), w = emu(iw * sc), hh = emu(ih * sc);   // photo entière, sans recadrage
     return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${w}" cy="${hh}"/><wp:docPr id="${n}" name="Photo ${n}"/>` +
       `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
-      `<pic:nvPicPr><pic:cNvPr id="${n}" name="photo${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:srcRect l="${l}" r="${l}" t="${t}" b="${t}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+      `<pic:nvPicPr><pic:cNvPr id="${n}" name="photo${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
       `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w}" cy="${hh}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${ln ? `<a:ln w="${emu(ln.u)}"><a:solidFill><a:srgbClr val="${ln.c}"/></a:solidFill></a:ln>` : ""}</pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   };
   const zip = new JSZip();
@@ -1126,14 +1125,14 @@ async function buildPortraitDocx(hon) {
   // --- corps : photo + identité
   const p1 = photos.find(p => p.id === P.photo1);
   const kp = p1 ? tailleOf(P, p1.id) : 1, wp = 108 * kp;
-  const photoCell = p1 ? cell(wp, Pa(await pic(p1, wp, 136 * kp, { u: 1.6, c: OR }), { line: 1 }), { v: "top" })
+  const photoCell = p1 ? cell(wp, Pa(await pic(p1, wp, 160 * kp, { u: 1.6, c: OR }), { line: 1 }), { v: "top" })
     : cell(108, Pa(R(initials(P.titre), { u: 40, c: VERT }), { jc: "center", before: 45 }), { fill: "E9E3D4", v: "top", bdr: ["top", "left", "bottom", "right"].map(s => bd(s, OR, 1.6)).join("") });
   const id = [Pa(R(P.titre, { b: true, u: 19, c: VERT }), { line: 1.05 })];
   if (txt(P.sous_titre)) id.push(Pa(R(P.sous_titre, { i: true, u: 8.2, c: "3C4A42" }), { before: 4 }));
   if (txt(P.promo)) id.push(Pa(R(" " + P.promo + " ", { sans: true, u: 4.6, c: "FFFFFF", shd: VERT, sp: 16 }), { before: 6 }));
   if (txt(P.accroche)) id.push(Pa(R(P.accroche, { u: 6.4, c: "5B4A1B" }), { before: 8, l: 5, bdr: bd("left", OR, 1.4) }));
   if (txt(P.citation)) id.push(Pa(R("\u201C", { u: 24, c: OR }), { before: 5, line: 0.6 }) + Pa(R(P.citation, { i: true, u: 6 * fs, c: VERT }), { before: 0 }));
-  let body = table([p1 ? wp : 108, 14, 261 - 14 - (p1 ? wp : 108)], [{ h: 136 * kp + 26, cells: photoCell + cell(14, Pa("")) + cell(261 - 14 - (p1 ? wp : 108), id.join(""), { v: "center" }) }], { ind: 18 });
+  let body = table([p1 ? wp : 108, 14, 261 - 14 - (p1 ? wp : 108)], [{ h: p1 ? 26 : 136 + 26, cells: photoCell + cell(14, Pa("")) + cell(261 - 14 - (p1 ? wp : 108), id.join(""), { v: "center" }) }], { ind: 18 });
   body = Pa("", { exact: 16 }) + body + gap(6);
 
   // --- biographie
@@ -1154,7 +1153,7 @@ async function buildPortraitDocx(hon) {
     const ws = row.map(p => 80 * tailleOf(P, p.id) + 7);
     let cells = "";
     for (const [i, p] of row.entries()) { const k = tailleOf(P, p.id);
-      cells += cell(ws[i], Pa(await pic(p, 80 * k, 52 * k, { u: 1, c: "FFFFFF" }), { jc: "center", line: 1 }) + Pa(R(photoTitre(p), { sans: true, b: true, caps: true, u: 3.6, c: VERT, sp: 24 }), { jc: "center", before: 2, line: 1.1 }) + (txt(p.legende) ? Pa(R(p.legende, { i: true, u: 4.2, c: GRIS }), { jc: "center", line: 1.1 }) : ""), { mar: [0, 3, 0, 3] }); }
+      cells += cell(ws[i], Pa(await pic(p, 80 * k, 70 * k, { u: 1, c: "FFFFFF" }), { jc: "center", line: 1 }) + Pa(R(photoTitre(p), { sans: true, b: true, caps: true, u: 3.6, c: VERT, sp: 24 }), { jc: "center", before: 2, line: 1.1 }) + (txt(p.legende) ? Pa(R(p.legende, { i: true, u: 4.2, c: GRIS }), { jc: "center", line: 1.1 }) : ""), { mar: [0, 3, 0, 3] }); }
     body += gap(8) + table(ws, [{ cells }], { jc: "center" });
   }
   body += gap(2);
