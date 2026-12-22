@@ -931,15 +931,21 @@ function portraitDefaults(hon) {
     titre: nomComplet(r) || txt(hon.nom), sous_titre: txt(r.profession), promo,
     accroche: (r.mots || []).map(txt).filter(Boolean).join(" · "), bio: brouillonBio(r),
     citation: txt(r.devise), message: txt(r.message_eleves),
-    photo1: (ph.find(p => p.cat === "portrait") || ph[0] || {}).id || "", format: "A3"
+    photo1: ([...ph].reverse().find(p => p.cat === "portrait") || ph[0] || {}).id || "", format: "A3"
   };
 }
-function mergedPortrait(hon) { const o = portraitDefaults(hon); const p = hon.portrait || {}; for (const k in p) if (p[k] != null) o[k] = p[k]; return o; }
+function mergedPortrait(hon) {
+  const o = portraitDefaults(hon), p = hon.portrait || {};
+  for (const k in p) if (p[k] != null) o[k] = p[k];
+  // la photo principale choisie a été retirée de la fiche : on reprend la photo de portrait la plus récente
+  if (o.photo1 && !(hon.photos || []).some(q => q.id === o.photo1)) o.photo1 = portraitDefaults(hon).photo1;
+  return o;
+}
 
 // Photos du bas : toutes sauf la photo principale, ou le choix fait dans l'éditeur (photos_bas).
 function photosBas(hon) {
   const P = mergedPortrait(hon), ph = hon.photos || [];
-  return ph.filter(p => p.id !== P.photo1 && (Array.isArray(P.photos_bas) ? P.photos_bas.includes(p.id) : true));
+  return ph.filter(p => p.id !== P.photo1 && (Array.isArray(P.photos_bas) ? P.photos_bas.includes(p.id) : p.cat !== "portrait"));
 }
 // Taille d'une photo choisie par le comité (en %, 40 à 180)
 const tailleOf = (P, id) => Math.min(1.8, Math.max(0.4, (+(P.tailles || {})[id] || 100) / 100));
@@ -1468,7 +1474,7 @@ function renderDetail() {
     return h("div", null, h("label", { class: "f" }, l), el);
   };
   const basBox = h("div", { class: "choices" });
-  const basActuelles = () => (x.photos || []).filter(q => q.id !== draft.photo1 && (Array.isArray(draft.photos_bas) ? draft.photos_bas.includes(q.id) : true)).map(q => q.id);
+  const basActuelles = () => (x.photos || []).filter(q => q.id !== draft.photo1 && (Array.isArray(draft.photos_bas) ? draft.photos_bas.includes(q.id) : q.cat !== "portrait")).map(q => q.id);
   const sizer = id => {
     const cur = () => +(draft.tailles || {})[id] || 100;
     const lab = h("span", { class: "muted", style: "min-width:48px;text-align:right" }, cur() + " %");
@@ -1491,7 +1497,7 @@ function renderDetail() {
       const np = { id: uid(), cat: "portrait", titre: "", legende: "", data: await compress(f) };
       const bas = basActuelles().filter(i => i !== np.id);       // l'ancienne photo principale ne passe pas en bas du portrait
       x.photos = [...(x.photos || []), np]; draft.photo1 = np.id; draft.photos_bas = bas;
-      await saveRec(x, { photos: x.photos }, true); A.keep = { id: x.id, draft }; renderDetail(); toast("Photo principale remplacée");
+      await saveRec(x, { photos: x.photos, portrait: { ...(x.portrait || {}), photo1: np.id, photos_bas: bas } }, true); A.keep = { id: x.id, draft }; renderDetail(); toast("Photo principale remplacée");
     } catch { toast("Cette image n'a pas pu être lue : essayez une autre photo"); }
   } });
   const pivoter = async () => {
@@ -1587,6 +1593,7 @@ function editAnswers(x, draft) {
     await save.flush(); A.onChange = null; A.edit = false; A.finEdit = null;
     // le texte généré automatiquement suit les nouvelles réponses ; ce que le comité a rédigé à la main est conservé
     const apres = portraitDefaults(x);
+    if (!x.photos.some(q => q.id === draft.photo1)) draft.photo1 = apres.photo1;
     for (const k in apres) if (JSON.stringify(draft[k]) === JSON.stringify(avant[k])) draft[k] = apres[k];
     A.keep = { id: x.id, draft }; renderDetail();
   };
