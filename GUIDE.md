@@ -86,3 +86,7 @@ Dans l'onglet « Fiche remplie », le bouton « ✎ Modifier la fiche » ouvre l
 ## Modifier la photo principale
 
 Dans l'onglet « Rédaction », sous « Photo principale (en haut) » : choisissez une autre photo de la fiche dans la liste, ou cliquez sur « Remplacer par une autre photo… » pour en importer une nouvelle (l'ancienne reste dans la fiche, sans apparaître en bas du portrait). « ↻ Pivoter » tourne la photo d'un quart de tour si elle est couchée. Le curseur « Taille » règle son agrandissement.
+
+## Rappel WhatsApp à plusieurs personnes
+
+Dans la liste, cochez les personnes à relancer (la case de l'en-tête coche toute la liste affichée ; « Sélectionner : fiches en attente » coche celles dont la fiche n'est pas reçue), puis cliquez sur « 🔔 Rappel WhatsApp ». Modifiez le message si besoin : `{nom}` et `{lien}` sont remplacés pour chaque personne. WhatsApp n'autorise pas l'envoi à plusieurs personnes en une fois : cliquez sur « Envoyer à… », envoyez le message dans WhatsApp, revenez à l'outil et passez à la suivante. La date du dernier rappel est conservée.

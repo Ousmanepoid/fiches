@@ -1186,7 +1186,7 @@ async function printPosters(hons, titre) {
 }
 
 /* ===================== ESPACE COMITÉ (sur l'ordinateur du comité) ===================== */
-const A = { list: [], filtre: "", q: "", current: null, tab: "portrait", refresh: null, edit: false, onChange: null, keep: null, finEdit: null };
+const A = { list: [], filtre: "", q: "", current: null, tab: "portrait", refresh: null, edit: false, onChange: null, keep: null, finEdit: null, sel: new Set() };
 const pageUrl = () => CONFIG.LIEN_PUBLIC || (location.protocol.startsWith("http") ? location.origin + location.pathname : "");
 const lien = x => pageUrl() ? `${pageUrl()}?n=${encodeURIComponent(x.nom)}&i=${encodeURIComponent(x.id)}`
   + (CONTACT.nom ? "&cn=" + encodeURIComponent(CONTACT.nom) : "") + (CONTACT.whatsapp ? "&cw=" + encodeURIComponent(CONTACT.whatsapp) : "") + (CONTACT.email ? "&ce=" + encodeURIComponent(CONTACT.email) : "") : "";
@@ -1277,6 +1277,8 @@ function renderDashboard() {
       h("button", { class: "btn or", onclick: () => importer.click() }, "Importer des fiches reçues"), importer,
       h("input", { type: "text", id: "search", placeholder: "Rechercher…", value: A.q, oninput: e => { A.q = e.target.value; const p = e.target.selectionStart; renderDashboard(); const s = $("#search"); s.focus(); s.setSelectionRange(p, p); } }),
       h("span", { style: "flex:1" }),
+      h("button", { class: "btn sec small", title: "Coche toutes les personnes dont la fiche n'est pas encore reçue", onclick: () => { A.list.filter(x => ["a_envoyer", "envoye"].includes(x.statut)).forEach(x => A.sel.add(x.id)); renderDashboard(); } }, "Sélectionner : fiches en attente"),
+      h("button", { class: "btn or small", disabled: !A.sel.size, onclick: () => openRappel(A.list.filter(x => A.sel.has(x.id)).sort((a, b) => a.nom.localeCompare(b.nom, "fr"))) }, `🔔 Rappel WhatsApp (${A.sel.size})`),
       h("button", { class: "btn sec small", onclick: openContact }, "Contact du comité"),
       h("button", { class: "btn sec small", onclick: () => infoDialog("Guide de l'espace comité", guideComiteBody()) }, "📖 Guide"),
       h("button", { class: "btn sec small", onclick: exportBackup, title: "Un seul fichier avec toutes les fiches et les portraits rédigés" }, "Sauvegarder l'espace"),
@@ -1285,8 +1287,9 @@ function renderDashboard() {
       h("button", { class: "btn small", onclick: () => printPosters(prets, prets.length === 1 ? portraitBase(prets[0]) : "portraits-50-ans") }, `Imprimer les portraits (${prets.length})`)),
     h("p", { class: "muted", style: "margin:8px 0 0" }, "Les données restent dans ce navigateur, sur cet ordinateur. Sauvegardez l'espace régulièrement, et partagez la sauvegarde pour qu'un autre membre du comité puisse reprendre le travail. Vous pouvez aussi glisser les fiches reçues directement sur cette page."),
     h("div", { style: "overflow-x:auto;margin-top:12px" }, rows.length ? h("table", { class: "list" },
-      h("thead", null, h("tr", null, h("th", null, "Honoré(e)"), h("th", { class: "hide-m" }, "Catégorie"), h("th", null, "Statut"), h("th", { class: "hide-m" }, "Mis à jour"), h("th", null, "Actions"))),
+      h("thead", null, h("tr", null, h("th", { style: "width:32px" }, h("input", { type: "checkbox", title: "Tout sélectionner (liste affichée)", checked: rows.length && rows.every(x => A.sel.has(x.id)), onchange: e => { rows.forEach(x => e.target.checked ? A.sel.add(x.id) : A.sel.delete(x.id)); renderDashboard(); } })), h("th", null, "Honoré(e)"), h("th", { class: "hide-m" }, "Catégorie"), h("th", null, "Statut"), h("th", { class: "hide-m" }, "Mis à jour"), h("th", null, "Actions"))),
       h("tbody", null, rows.map(x => h("tr", null,
+        h("td", null, h("input", { type: "checkbox", checked: A.sel.has(x.id), onchange: e => { e.target.checked ? A.sel.add(x.id) : A.sel.delete(x.id); renderDashboard(); } })),
         h("td", { class: "nom", onclick: () => openDetail(x.id) }, x.nom,
           x.reponses?.relire ? h("div", { class: "muted" }, "Souhaite relire") : null,
           x.maj_recue ? h("div", { class: "missing", style: "font-size:13px" }, "Nouvelle version de la fiche reçue") : null),
@@ -1298,6 +1301,39 @@ function renderDashboard() {
           pageUrl() ? h("a", { class: "btn sec small", href: waInvite(x), target: "_blank", rel: "noopener", onclick: () => markSent(x) }, "WhatsApp") : null,
           h("button", { class: "btn small", onclick: () => openDetail(x.id) }, x.reponses && Object.keys(x.reponses).length ? "Portrait" : "Ouvrir"))))))) :
       h("div", { class: "card muted" }, A.list.length ? "Aucun résultat." : "Aucun honoré pour l'instant. Ajoutez la liste des honorés, ou importez directement les fiches reçues."))));
+}
+/* Rappel groupé : WhatsApp n'envoie pas à plusieurs personnes d'un coup ; chaque message personnalisé s'ouvre l'un après l'autre */
+function openRappel(list) {
+  if (!list.length) return toast("Sélectionnez d'abord des personnes dans la liste");
+  const modele = `Bonjour {nom}, petit rappel du comité d'organisation des 50 ans de ${CONFIG.ECOLE_DE} : nous attendons votre fiche portrait pour l'exposition des archives. Vous pouvez la remplir en 15 à 20 minutes ici : {lien}`
+    + (CONFIG.DATE_LIMITE ? `\nMerci de nous l'envoyer avant le ${CONFIG.DATE_LIMITE}.` : "") + "\nMerci et à bientôt !";
+  const ta = h("textarea", { class: "long", style: "min-height:130px" }, modele);
+  const faits = new Set();
+  const msgPour = x => ta.value.replace(/\{nom\}/g, x.nom).replace(/\{lien\}/g, lien(x) || "");
+  const box = h("div");
+  const prochain = () => list.find(x => !faits.has(x.id));
+  const envoyer = x => { window.open(`https://wa.me/${waNumber(valeur(x.telephone) || x.reponses?.telephone || "")}?text=${encodeURIComponent(msgPour(x))}`, "_blank");
+    faits.add(x.id); saveRec(x, { rappel_le: new Date().toISOString() }, true); paint(); };
+  const paint = () => {
+    const n = prochain();
+    box.replaceChildren(
+      h("div", { class: "nav", style: "margin:10px 0" },
+        h("button", { class: "btn", disabled: !n, onclick: () => envoyer(prochain()) }, n ? `Envoyer à ${n.nom} (${faits.size + 1}/${list.length})` : "✓ Tous les rappels sont ouverts"),
+        h("span", { class: "muted" }, `${faits.size} sur ${list.length} ouvert(s)`)),
+      h("div", { style: "max-height:260px;overflow:auto;border:1px solid var(--ligne);border-radius:8px" }, h("table", { class: "list" }, h("tbody", null, list.map(x => {
+        const tel = valeur(x.telephone) || x.reponses?.telephone;
+        return h("tr", null, h("td", null, x.nom, x.rappel_le && !faits.has(x.id) ? h("div", { class: "muted", style: "font-size:12px" }, "Dernier rappel : " + fmtDate(x.rappel_le)) : null),
+          h("td", { class: "muted" }, tel ? "" : "pas de numéro : vous choisirez le contact"),
+          h("td", null, faits.has(x.id) ? h("span", { class: "muted" }, "✓ ouvert") : h("button", { class: "btn sec small", onclick: () => envoyer(x) }, "WhatsApp")));
+      })))));
+  };
+  paint();
+  const dlg = h("dialog", null, h("div", { class: "card" }, h("h2", null, `Rappel WhatsApp — ${list.length} personne(s)`),
+    h("p", { class: "muted" }, "WhatsApp ne permet pas d'envoyer à plusieurs personnes en une fois. Chaque personne reçoit un message personnalisé : cliquez sur « Envoyer à… », envoyez le message dans WhatsApp, puis revenez ici pour passer à la suivante. {nom} et {lien} sont remplacés pour chacun."),
+    h("label", { class: "f" }, "Message"), ta, box,
+    h("div", { class: "nav" }, h("button", { class: "btn sec", onclick: () => dlg.close() }, "Fermer"))));
+  dlg.addEventListener("close", () => { dlg.remove(); renderDashboard(); });
+  document.body.append(dlg); dlg.showModal();
 }
 function statutSelect(x) {
   return h("select", { class: "pill st-" + x.statut, onchange: async e => { await saveRec(x, { statut: e.target.value }); A.current ? null : renderDashboard(); e.target.className = "pill st-" + x.statut; } },
