@@ -82,3 +82,7 @@ Quand le portrait est fini, cliquez sur « Envoyer pour validation » (onglet «
 ## Modifier la fiche reçue
 
 Dans l'onglet « Fiche remplie », le bouton « ✎ Modifier la fiche » ouvre les mêmes champs que le formulaire de l'honoré : corrigez les réponses, ajoutez, remplacez ou retirez des photos (et leurs titres). Tout est enregistré automatiquement. Cliquez sur « Terminer les modifications » pour revenir à la rédaction : le brouillon du portrait suit les nouvelles réponses, sauf les textes que vous avez déjà rédigés à la main. Attention : réimporter une nouvelle fiche de la même personne remplace les réponses modifiées.
+
+## Modifier la photo principale
+
+Dans l'onglet « Rédaction », sous « Photo principale (en haut) » : choisissez une autre photo de la fiche dans la liste, ou cliquez sur « Remplacer par une autre photo… » pour en importer une nouvelle (l'ancienne reste dans la fiche, sans apparaître en bas du portrait). « ↻ Pivoter » tourne la photo d'un quart de tour si elle est couchée. Le curseur « Taille » règle son agrandissement.

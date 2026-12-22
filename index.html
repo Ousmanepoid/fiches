@@ -1484,6 +1484,26 @@ function renderDetail() {
   const mainSize = h("div");
   const paintMain = () => mainSize.replaceChildren(draft.photo1 ? sizer(draft.photo1) : "");
   paintMain();
+  // Remplacer ou pivoter la photo principale
+  const fichierPhoto = h("input", { type: "file", accept: "image/*", style: "display:none", onchange: async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const np = { id: uid(), cat: "portrait", titre: "", legende: "", data: await compress(f) };
+      const bas = basActuelles().filter(i => i !== np.id);       // l'ancienne photo principale ne passe pas en bas du portrait
+      x.photos = [...(x.photos || []), np]; draft.photo1 = np.id; draft.photos_bas = bas;
+      await saveRec(x, { photos: x.photos }, true); A.keep = { id: x.id, draft }; renderDetail(); toast("Photo principale remplacée");
+    } catch { toast("Cette image n'a pas pu être lue : essayez une autre photo"); }
+  } });
+  const pivoter = async () => {
+    const p = (x.photos || []).find(q => q.id === draft.photo1); if (!p) return toast("Aucune photo principale à pivoter");
+    const im = new Image(); await new Promise(ok => { im.onload = ok; im.src = p.data; });
+    const cv = document.createElement("canvas"); cv.width = im.naturalHeight; cv.height = im.naturalWidth;
+    const c = cv.getContext("2d"); c.translate(cv.width / 2, cv.height / 2); c.rotate(Math.PI / 2); c.drawImage(im, -im.naturalWidth / 2, -im.naturalHeight / 2);
+    p.data = cv.toDataURL("image/jpeg", 0.9); await saveRec(x, { photos: x.photos }, true); refresh();
+  };
+  const mainTools = h("div", { class: "nav", style: "flex-wrap:wrap;margin:6px 0" }, fichierPhoto,
+    h("button", { class: "btn sec small", onclick: () => fichierPhoto.click() }, "Remplacer par une autre photo…"),
+    h("button", { class: "btn sec small", title: "Tourne la photo principale d'un quart de tour vers la droite", onclick: pivoter }, "↻ Pivoter"));
   const photoSel = (k, l) => h("div", null, h("label", { class: "f" }, l), h("select", { onchange: e => { draft[k] = e.target.value; if (k === "photo1") { paintBas(); paintMain(); } refresh(); } },
     h("option", { value: "" }, "— Aucune —"), (x.photos || []).map(p => h("option", { value: p.id, selected: draft[k] === p.id ? "selected" : null }, `${photoLabel(p)}${p.legende ? " — " + p.legende : ""}`))));
   const bioBox = fld("bio", "Biographie", true, "long");
@@ -1512,7 +1532,7 @@ function renderDetail() {
     vide ? null : h("button", { class: "btn ghost small", title: "Copie la fiche avec une consigne de rédaction, à coller dans Claude, ChatGPT…", onclick: () => copierPourIA(x) }, "✨ Copier pour une IA"),
     vide ? null : h("p", { class: "muted", style: "margin:0 0 6px" }, "Pour un texte plus fluide : copiez la fiche, collez-la dans un assistant (Claude, ChatGPT…), puis recollez sa biographie dans le champ ci-dessus et relisez-la."),
     fld("citation", "Citation ou devise", true), fld("message", "Message aux élèves", true),
-    photoSel("photo1", "Photo principale (en haut)"), mainSize,
+    photoSel("photo1", "Photo principale (en haut)"), mainSize, mainTools,
     (x.photos || []).length > 1 ? h("div", null, h("label", { class: "f" }, "Photos du bas du portrait", h("span", { class: "hint" }, "Toutes les autres photos, à la suite du texte. Décochez celles que vous ne voulez pas afficher.")),
       basBox) : null,
     h("div", null, h("label", { class: "f" }, "Format d'impression"), h("select", { onchange: e => { draft.format = e.target.value; refresh(); } },
